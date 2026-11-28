@@ -248,8 +248,8 @@ internal sealed class PendingDatabaseOperationClaim : IDisposable
     {
         if (completed) throw new InvalidOperationException("Pending operation is already complete.");
         ArgumentNullException.ThrowIfNull(session);
-        if (!session.IsReadyForActivatedHost || session.SchemaVersion != SqliteSchema18Definition.TargetSchemaVersion)
-            throw new InvalidOperationException("A pending operation can complete only after schema18 readiness.");
+        if (!session.IsReadyForActivatedHost || session.SchemaVersion != SqliteSchema19Definition.TargetSchemaVersion)
+            throw new InvalidOperationException("A pending operation can complete only after schema19 readiness.");
 
         if (Operation.State == PendingDatabaseOperationState.ExecutionInProgress)
         {

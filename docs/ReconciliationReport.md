@@ -1,5 +1,120 @@
 # BinTracker Full Reconciliation Report
 
+## 24 November 2026 — Roadmap corrections merged with current local P4 documentation
+
+**Use the new Local-P4 patch, not the earlier GitHub-baseline patch.** This candidate is based on all 27 Markdown files and two JSON baselines in `BinTracker-current-docs-20261124-143324.zip`. The ZIP captures local uncommitted P4 work ahead of pushed HEAD `69329cd475b603865cc4ae9029469b1199f80ab5`. Local application/test/audit source was not included, so this pass does not independently verify that implementation. Relevant pre-P4 import/security source was inspected at that HEAD earlier; P4's local records are kept distinct from that source evidence.
+
+### High-level position and exact next step
+
+Core tracking, the report catalogue, correction/reversal/native review and the A–H security foundation are implemented with recorded bounded acceptance. The current milestone is Communications. Its operative P4 checkpoint records a passing **integration-repair candidate**, not completion of the entire no-dispatch planning/review feature.
+
+The uploaded checkpoint records manifest `7223305543478daf747e07e0da24c0969243e536dac2299b051c854def728cf0` passing SDK 10.0.404, 322 unit + 715 integration + 47 WinForms = **1084/1084**, zero failed/skipped and zero warnings/errors. The continuation itself was edited afterward; neither that later worktree nor these new documentation changes may claim that tested manifest. Original log/JSON paths and hashes remain in CONTINUATION unchanged.
+
+**Next: complete actual provider-neutral whole-list planning/review.** The P4 continuation explicitly calls for Services/Core planning/refresh with exact eligibility/itemised-preview proof, followed by operational Reminder Runs / History / Needs Attention and preview UI completion in the same no-dispatch slice. Do not insert another preparation-only pass, redesign the settled actor/schema rules, declare the slice accepted from source filenames, or jump to provider dispatch. Whole-slice review and applicable Windows/DPI/migration/recovery acceptance still remain. Real provider connections and safe dispatch come afterward.
+
+### What changed and why
+
+| Correction | Reason |
+|---|---|
+| Rebuilt Roadmap around one six-feature sequence | Old Priority/number lists competed with the approved order |
+| Separated completed foundations, open defects/acceptance and final-release reruns | Checked items under Remaining and empty release boxes made delivered work look unfinished |
+| Marked per-type balances, Statement workflow, text header, audit matrix and existing Display Order correctly | These exist; customer analytics, logo/shared branding and deterministic reorder UX are distinct remaining features |
+| Condensed alpha correction history while keeping permanent requirement scope | Current plan was obscured by repeated checkpoint narrative; history is retained in dated records and Git |
+| Recorded import Review resolution/discovery gap separately from BT-IMP-014 execution diagnostics | Detecting a conflict and blocking is not a usable resolution workflow |
+| Corrected stale normal/dormant import language and old0.4 version-policy heading | Accepted lineage is activated; local P4 further extends startup to schema19 |
+| Preserved local P4 design/baseline/evidence and corrected stale no-service/actor/schema prerequisite claims | The uploaded docs contain newer shared-business actor/revision/approval/cycle and schema19 rules absent from pushed MD |
+| Updated active checklist stale Batch C/G closure claims and undefined marker | Later recorded milestone closure supersedes old pending statements; genuine manual retests remain |
+| Changed only BT-SEC-008/011 from PLANNED-V1 to IMPLEMENTED-STATIC | The dedicated hardening workstream ran in the protected order, and the audit source implements the v1 blocker. This is not a new accepted release |
+
+The uploaded active P4 continuation is not replaced by a new ChatGPT handoff. Only a subordinate documentation-overlay note is inserted before its first historical section. Removing that note recovers the uploaded continuation exactly after line-ending normalization. All newer BusinessRules and FunctionalSpecification clauses and both uploaded JSON baselines are preserved; all Communications register rows remain identical to the upload.
+
+### Import warnings and what remains to fix
+
+| Warning | Actual meaning / limitation |
+|---|---|
+| Source-sheet conflict | A normalized customer has multiple source types. JOP on Cash and Account is this case. Detection occurs before an existing match is selected |
+| Customer type mismatch | The one source classification disagrees with its matched BinTracker customer |
+| Unresolved customer matching | A balance row has no review match or is blocked by SourceConflict/TypeMismatch; these can be dependent rows rather than more customers |
+| Missing B/Fwd | No parsed opening value; no agreed automatic zero/fill policy |
+| Excel total mismatch | B/Fwd + OUT - IN disagrees with workbook target |
+
+The screenshot's three unresolved rows may be dependent on the two customer conflicts; their exact identities cannot be inferred from counts. Customer matches and reconciliation expose customer/status, but the current confirmation flow excludes conflict statuses. Reconciliation results carry SourceWorksheet/SourceRow while the inspected grid omits those columns, and there is no issues-only/resolve workflow. Detection tests do not prove resolution.
+
+BT-IMP-014 is genuinely relevant failure-reporting work, but covers failure after execution starts. The pre-execution Review gap is now explicitly open under existing matching/reconciliation acceptance; same-cutover Replace/Correct is a separate implemented feature. Agree which JOP entries, balances/movements and classification should count before coding. Do not silently sum or discard snapshots, merge identities or rewrite type. Expose each affected entry and dependency, offer agreed valid actions/source-correction guidance and revalidate before commit. New business rules require a permanent ID before implementation.
+
+### Project rundown
+
+| Area | Delivered / recorded | Remaining |
+|---|---|---|
+| Customers, containers and entry | Core management/search/per-type balances/dirty guards, Single/Batch entry and user-owned draft groundwork | Sorting/lifetime totals; detailed entry/async/Esc/edit/remove smoke; full BT-BATCH-010/011 recovery acceptance |
+| Reports | Statement, Market Floor, Outstanding/as-of, Daily, both Weekly views, History, Monthly, Print Pack; integrated pages and audited PDF/CSV | Native Excel export decision, final cross-report release pass and high-Yellow-day stress |
+| Import | Transactional/provenance/reimport/history foundation | Review conflicts/row discovery; execution failure detail; cosmetics; explicit current-workbook/history acceptance |
+| Correction/reversal | Logical immutable mutation/projection/audit/review and bounded Task20 acceptance | BT-CORR-022 mixed/multiple-reversed-line manual proof; separate recovery and release regression |
+| Security | A–H/layer audit closed; 37 FIXED / 11 POST-V1 / 2 NOT-APPLICABLE; zero current v1 finding blockers | Continuing blocker/final security/reliability review; no need to restart completed hardening |
+| Communications | Local P4 schema19, actor/permission revision, shared-run/approval/cycle groundwork and exact integration-repair gate recorded | Whole-list planning/refresh/preview and operational review UI completion first; full applicable acceptance; then secure providers/dispatch/scheduling/retry/uncertainty/cancel/resume and real delivery |
+| Ordering | Configurable Display Order/navigation | Deterministic duplicate/reordering UX |
+| Dashboard | Basic four-card summary | Mandatory approved design then useful KPI/attention/drill-through/activity/charts/ageing/forecast hooks/layout |
+| Branding | Business text/header; product icon distinct | Business logo and shared generated-output identity/storage/placement/fallback |
+| Customer analytics | Search, per-type positions and Customers/Reports Statement | Operational sorting and lifetime OUT/IN |
+| Recovery | Developer tools and verified migration-backup rehearsal | Production manual/scheduled backup/retention/restore, stopped-client BT-OPS-012 recovery and real drill |
+| Release | Build/audit/package/version infrastructure | Logging/authorization/secrets/integrity/reliability review, audit retention, installer/upgrade/rollback/signing, compliance/notices/SBOM/QuestPDF/native redistribution, activation decision and complete v1 acceptance |
+
+**Approved order:** finish Communications (including later safe real delivery) → Container ordering → Dashboard design/implementation → Business Branding → Customer analytics/polish → Production Recovery → release closure. Existing defects/acceptance and early recovery/compliance design do not reorder feature milestones.
+
+Post-v1 retains API/central suitable SQL provider (likely PostgreSQL), WinUI3 evaluation rather than predetermined rewrite, web/phone clients, portal, barcode/multiple depots, customer-only/import intents/profiles/fuzzy suggestions, report designer/template import, hosted deployment, onboarding, activation/support tooling and high-risk/period-lock policy. All 11 post-v1 Security findings remain. Candidate scope decisions, including BT-AUD-006, are not silently promoted into v1.
+
+### Requirements and evidence
+
+All 265 IDs/scopes/definitions are preserved relative to the uploaded register; only two status fields change. BT-SEC-008 static evidence: accepted layer closure cd53f9c precedes hardening A d883638 through H `94c43d7`, before Communications contract work `02f81b7` / `69329cd`; actual upstream ancestry and order guard were inspected. BT-SEC-011 static evidence: upstream Audit-BinTracker.ps1 checks inventory/dispositions/fixed evidence and rejects version 1.0 with CONFIRMED-V1/REVIEW-V1 rows. No new execution of the guard or final-release acceptance is claimed, and no local modified audit source was supplied.
+
+Totals: **146 IMPLEMENTED-STATIC, 44 IMPLEMENTED-ACCEPTED, 47 PLANNED-V1, 24 POST-V1, 4 NEEDS-CONFIRMATION.** These are not a percentage-complete estimate; static may need manual acceptance and planned includes recurring release gates. The other 263 rows, all 11 Communications rows, protected definitions/overlaps and both uploaded JSON baselines remain unchanged. Old August BT-AUD-006 deferral remains historical; current candidate/NEEDS-CONFIRMATION scope is not silently resolved by that older record.
+
+### Inventory of all 27 Markdown files
+
+
+Each file was inventoried and checked for roadmap-relevant requirements, current-state claims, gates, evidence and historical context. This is a focused project-status reconciliation, not a claim to re-prove every business/architecture clause or rerun all application tests.
+
+| File | Result |
+|---|---|
+| AGENTS.md | Reviewed authority/process/security/acceptance gates; unchanged |
+| README.md | Added current import Review limitation; retained version/features |
+| KNOWN-ISSUES.md | Added Review acceptance blocker; corrected misleading incomplete-report-catalogue heading |
+| TECH-DEBT.md | Recorded Review defect separately from cosmetics/execution diagnostics |
+| TEST-CHECKLIST.md | Added defect acceptance, corrected stale C/G pending closure and undefined marker; preserved genuine retests |
+| docs/Architecture.md | Preserved all P4 actor/revision/cycle semantics; clarified accepted18 versus local19 status and current milestone |
+| docs/AuditCoverage.md | Existing coverage matrix confirmed; future/recovery audit gaps remain; unchanged |
+| docs/BalanceReconciliation.md | Reviewed B/Fwd/target arithmetic and no double counting; unchanged |
+| docs/BusinessRules.md | Reviewed type/per-container/import/replacement/report/correction/Communications invariants; unchanged |
+| docs/CHANGELOG.md | New dated change/decision entry; original history preserved |
+| docs/CONTINUATION.md | Original P4 checkpoint retained with one subordinate documentation note; next implementation unchanged |
+| docs/Database.md | Preserved P4 schema19 model/structural protections; clarified historical schema18 foundation and candidate status |
+| docs/DevelopmentWorkflow.md | Reviewed continuity, evidence/status, canonical gate and Git rules; unchanged |
+| docs/DocumentationAudit.md | New dated pass/evidence/validation-limits entry; prior records preserved |
+| docs/FunctionalSpecification.md | Reviewed migration/report/Communications/Dashboard/branding/compliance clauses; definitions unchanged |
+| docs/ImportWizard.md | Corrected resolution overclaim and warnings; distinguished accepted lineage from local schema19 extension |
+| docs/LegacyContainerRules.md | Reviewed known/unknown-token rules and legacy scope; unchanged |
+| docs/MasterData.md | Confirmed Display Order/header exist and logo absent; unchanged |
+| docs/RELEASE-NOTES.md | New documentation-only note; no new version/build acceptance |
+| docs/ReconciliationReport.md | This current detailed report; older reports explicitly historical |
+| docs/ReimportSafety.md | Corrected normal/compatibility runtime status; replacement semantics unchanged |
+| docs/RequirementsAcceptanceRegister.md | Two justified static-status corrections and explicit import acceptance note; other rows unchanged |
+| docs/Roadmap.md | Rebuilt current plan, implementation/acceptance/release distinctions and complete retained scope |
+| docs/RoadmapCoverageMatrix.md | Synchronized import gap, analytics groundwork and release remainder |
+| docs/SecurityHardeningRegister.md | Recounted all 50 rows/dispositions; fixed evidence left unchanged |
+| docs/Testing.md | Recorded defect proof boundary/future acceptance and validation limitation; historical test results unchanged |
+| docs/Versioning.md | Historical 0.4 transitional rule labelled correctly; current version policy/evidence unchanged |
+
+
+### Validation and application boundary
+
+Supplementary checks compare every uploaded/new file, the exact two permitted register status deltas, all Communications register rows, protected specification definitions/overlaps against the uploaded baseline, unchanged JSON/security/business clauses, original P4 continuation recovered by removing its one overlay note, historical evidence suffixes, six-feature order/design/release clauses and patch forward/reverse application against a disposable exact-upload worktree. Actual results are recorded in DocumentationAudit. These checks do not certify local application source or substitute for the mandatory PowerShell source/specification/order audit.
+
+PowerShell/dotnet are absent here; no new audit/BAT/product/Windows/retained-data/provider result is claimed. Apply only the new Local-P4 patch with `git apply --check` first. It is bound to the uploaded documentation snapshot; subsequent local edits may require another merge. It does not modify source/tests/scripts/schema/dependencies/credentials/database or stage/commit/push. Run the mandatory documentation/source audit in the Windows repository after application; any failure remains blocking. Do not rerun a full BAT merely to repeat the old integration-repair checkpoint: follow the operative P4 next-implementation/review/candidate gate instructions for final closure.
+
+## Historical reconciliation records — non-operative
+
+The older dated records below describe their own candidates; their statements about current runtime, unfinished correction or Print Pack and scope are historical, not instructions for local P4. No historical facts are rewritten.
+
 ## 8 October 2026 BT-RPT-017 fixed-header clarification
 
 Alpha.9.8 passed automated/build gates but failed real Movement History layout acceptance at 1920×1080/150%. Its synthetic `▲99` width reservation preserved the former all-single-line header implementation by inflating structural columns, crushing Notes/Status and still causing horizontal overflow. The Item-8 corrective instruction explicitly permits clean two-line headings such as Movement ID and Entered by while preserving visible multi-sort direction/priority and stable layout.

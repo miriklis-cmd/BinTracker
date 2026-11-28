@@ -261,14 +261,16 @@ internal sealed class Task20Fixture : IAsyncDisposable
     internal SqliteStartupDatabaseCoordinator Coordinator(Func<StartupDatabasePhase, Task>? checkpoint = null,
         ILineageSchema17FailureInjector? migrationFailures = null,
         Func<SqliteConnection, SqliteTransaction, Task>? beforePublicationValidation = null, Action? afterCommit = null,
-        ISchema18FailureInjector? integrityFailures = null, Action? integrityAfterCommit = null)
+        ISchema18FailureInjector? integrityFailures = null, Action? integrityAfterCommit = null,
+        ISchema19FailureInjector? communicationsFailures = null, Action? communicationsAfterCommit = null)
     {
         var path = new SqliteConnectionStringBuilder(Database.ConnectionString).DataSource;
         var root = Directory.GetParent(Path.GetDirectoryName(path) ?? throw new InvalidOperationException())
             ?? throw new InvalidOperationException();
         return new(path, Path.Combine(root.FullName, "startup-backups"), Path.Combine(root.FullName, "startup-locks"),
             Path.Combine(root.FullName, "pending.json"), checkpoint, migrationFailures, beforePublicationValidation,
-            afterCommit, integrityFailures: integrityFailures, integrityAfterCommit: integrityAfterCommit);
+            afterCommit, integrityFailures: integrityFailures, integrityAfterCommit: integrityAfterCommit,
+            communicationsFailures: communicationsFailures, communicationsAfterCommit: communicationsAfterCommit);
     }
 
     internal async Task StartCoordinatedAsync()

@@ -1,3 +1,53 @@
+## v0.5.0-alpha.25 (28 November 2026)
+
+- Added one focused Communications planning regression over the existing service/persistence path. It proves persisted inactive SMS preview/template identity, approval retention when content is unchanged, SMS-only approval invalidation after a saved template-changing status update, fresh approval, immutable historical revision/decision evidence and zero attempt/delivery writes.
+- Production Communications behavior, schema and contracts were already correct and are unchanged. Permanent requirement statuses remain unchanged and P4 remains unfinished.
+- Advanced Version/InformationalVersion to alpha.25; AssemblyVersion/FileVersion remain `0.5.0.0`. This candidate requires independent review and its own exact-candidate canonical BAT.
+- Recorded the supplied alpha.24 report evidence accurately: four representative PDF pairs matched pixel-for-pixel at 144 DPI; its BAT log reports exit 0, passing audit/security, zero warnings/errors and 1,104 passed with zero failed/skipped, but no candidate manifest. That log does not independently prove exact-candidate identity or close BT-RPT-010.
+
+## v0.5.0-alpha.24 (27 November 2026)
+
+- Replaced the four duplicate Daily/Weekly/Monthly/Movement History PDF table header/body styling implementations with one internal helper pair.
+- Preserved report data, column definitions, layout, numeric formatting, caller-specific null-to-blank behavior and balance calculations. BT-RPT-010 and Communications P4 remain open.
+- Advanced Version/InformationalVersion to alpha.24. The alpha.23.2 1,104-test BAT remains historical pre-documentation evidence; this candidate still requires independent review, rendered visual comparison and the full canonical BAT.
+
+## v0.5.0-alpha.23.2 (26 November 2026)
+
+- Corrected the alpha.23.1 dirty-customer navigation regression: navigation Save/Discard no longer reloads and reselects source A before the outer destination-B handler resumes.
+- The selection handler now reads the captured target and commits its ID/revision/fields only if that target is still selected, so a newer user selection remains authoritative.
+- Added revision-enforcing two-customer behavioral coverage for Save, Discard, Cancel, failed Save, destination-only subsequent saves and deterministic in-flight stale-selection handling.
+- Advanced Version/InformationalVersion to alpha.23.2. Alpha.23 and alpha.23.1 remain historical unaccepted evidence; P4 remains unfinished/unaccepted.
+
+## v0.5.0-alpha.23.1 (26 November 2026)
+
+- Corrected cancellation to copy the current persisted run/message/balance plan into the new cancellation revision, preserving optimistic concurrency, exact historical preview and readable current run/list state without rebuilding from live customer data.
+- Corrected the Customer one-off dirty guard so Save and Discard both reload authoritative persisted fields and revision before planning continues. A later editor save now uses the actual saved revision, while discarded values are neither retained nor persisted.
+- Added persistence-backed cancellation/read/replay/authorization/concurrency/zero-dispatch assertions and a revision-enforcing customer fake covering Save-before-one-off and Discard-before-one-off behavior.
+- Advanced Version/InformationalVersion to alpha.23.1. P4 remains unfinished/unaccepted; no full suite, canonical BAT, provider, dispatch, package or deployment evidence is claimed.
+
+## v0.5.0-alpha.23 (25 November 2026)
+
+- Implemented the saved-data Customer one-off planning/review UI flow with governed Save/Discard/Cancel handling, exact persisted preview identity/content and itemised positive Container Type balances.
+- Replaced the impossible pre-preview confirmation flag with prepare-for-review followed by exact revision/channel approval. Existing service authorization, approval-time revalidation and stale-review publication remain authoritative.
+- Added focused failed-save/cancel/discard, exact-preview/confirmation, automatic-opt-out exception, channel opt-out, Operator/Viewer authority, stale review and zero provider-attempt/legacy-delivery regressions.
+- Advanced Version/InformationalVersion to alpha.23. This is unaccepted P4 source/focused evidence only; no provider, worker, scheduling, dispatch, package, deployment or delivery result was added.
+
+## Unreleased — Roadmap and current-document reconciliation (24 November 2026)
+
+- Rebuilt Roadmap as one current execution plan; removed duplicated alpha checkpoint narrative and misleading competing Priority/number sequences while retaining permanent requirements, feature order, Dashboard design gate and full post-v1 scope.
+- Marked already-implemented per-type balances, statement workflow, audit-coverage matrix, textual header, configurable ordering groundwork and historical importer rollback/provenance evidence accurately. Kept genuinely incomplete features, specific acceptance and recurring final release gates open.
+- Recorded the real Import Review source/type conflict and dependent-row resolution gap; distinguished it from BT-IMP-014 execution failure detail. No aggregation, row discard, customer merge or type-change policy is invented and no application fix is claimed.
+- Corrected stale Import/Reimport dormant-schema wording and current-versus-historical status context across affected Markdown files. Reconciled against the operator-supplied local P4 ZIP; preserved all newer shared-business actor/revision/approval/cycle clauses, protected specification/baseline and original P4 continuation. The recorded 1084-test repair gate does not close whole-list planning/review, which remains next.
+- Criterion reconciliation changes only BT-SEC-008/011 from PLANNED-V1 to IMPLEMENTED-STATIC, retaining IDs/scopes/definitions and the continuing v1 prohibition. All other register rows and protected specification baseline remain unchanged. Detailed rationale/evidence is in ReconciliationReport; no manual acceptance is promoted.
+- Documentation-only, uncommitted; no version bump, application/test/script/schema/dependency/package change or Git commit/push. Product tests/canonical BAT are not claimed for this candidate.
+
+## v0.5.0-alpha.22 (24 November 2026)
+
+- Added operational Communications History and Needs Attention persisted-record lists with exact selected revision preview/context, actionable blocked/held inclusion and explicit non-failure treatment for skipped opt-outs/no-balance exclusions.
+- Added compound run/revision/message identity checks, immutable historical-content retrieval, exact persisted aggregate validation that accepts Held as the schema19 residual state, complete approval channel/list-integrity guards, Services authorization and no-attempt/no-legacy-delivery proof.
+- Added typed timestamp/status/revision/channel sorting with semantic customer/channel/revision tie-breakers, stable selection preservation, stale-detail clearing and compact resizable detail panes.
+- Focused Release evidence passes 14 Communications planning integration cases and 4 WinForms contract tests with zero failed/skipped and zero build warnings/errors. P4, manual Windows/DPI acceptance and the exact-candidate canonical BAT remain pending; no provider dispatch, credential, scheduling or delivery lifecycle is claimed.
+
 ## Unreleased — Communications v1 contract reconciliation (16 November 2026)
 
 - Independently approved and applied the protected Communications amendments for specification-local `BT-COMM-007..009` and permanent `BT-COMM-003..009`, including the matching specification-identity baseline entries; IDs, scopes and statuses remain unchanged.

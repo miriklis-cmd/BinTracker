@@ -101,9 +101,9 @@ internal sealed class WeeklyMovementsReportPdfService(
             if (includeNotes) columns.RelativeColumn(1.75f);
             columns.RelativeColumn(1.00f);
         });
-        foreach (var h in new[] { "Date", "Code", "Customer", "Type", "Container", "Direction", "Qty", "Source", "Reference" }) Header(table, h);
-        if (includeNotes) Header(table, "Notes");
-        Header(table, "Entered by");
+        foreach (var h in new[] { "Date", "Code", "Customer", "Type", "Container", "Direction", "Qty", "Source", "Reference" }) ReportPdfTableCells.Header(table, h);
+        if (includeNotes) ReportPdfTableCells.Header(table, "Notes");
+        ReportPdfTableCells.Header(table, "Entered by");
 
         if (result.Rows.Count == 0)
         {
@@ -113,10 +113,10 @@ internal sealed class WeeklyMovementsReportPdfService(
 
         foreach (var row in result.Rows)
         {
-            Body(table, row.MovementDate.ToString("ddd dd/MM/yyyy")); Body(table, row.CustomerCode); Body(table, row.CustomerName);
-            Body(table, row.CustomerType == BinTracker.Core.CustomerType.Account ? "Account" : "Cash / COD");
-            Body(table, row.ContainerType); Body(table, row.DirectionText); Body(table, row.Quantity.ToString("N0"));
-            Body(table, row.SourceText); Body(table, row.Reference); if (includeNotes) Body(table, row.Notes); Body(table, row.EnteredBy);
+            ReportPdfTableCells.Body(table, row.MovementDate.ToString("ddd dd/MM/yyyy")); ReportPdfTableCells.Body(table, row.CustomerCode ?? ""); ReportPdfTableCells.Body(table, row.CustomerName ?? "");
+            ReportPdfTableCells.Body(table, row.CustomerType == BinTracker.Core.CustomerType.Account ? "Account" : "Cash / COD");
+            ReportPdfTableCells.Body(table, row.ContainerType ?? ""); ReportPdfTableCells.Body(table, row.DirectionText ?? ""); ReportPdfTableCells.Body(table, row.Quantity.ToString("N0"));
+            ReportPdfTableCells.Body(table, row.SourceText ?? ""); ReportPdfTableCells.Body(table, row.Reference ?? ""); if (includeNotes) ReportPdfTableCells.Body(table, row.Notes ?? ""); ReportPdfTableCells.Body(table, row.EnteredBy ?? "");
         }
     }
 
@@ -127,7 +127,7 @@ internal sealed class WeeklyMovementsReportPdfService(
             columns.RelativeColumn(1.25f); columns.RelativeColumn(3.0f); columns.RelativeColumn(1.55f);
             columns.RelativeColumn(0.9f); columns.RelativeColumn(0.9f); columns.RelativeColumn(0.9f);
         });
-        foreach (var h in new[] { "Code", "Customer", "Container", "OUT", "IN", "Net" }) Header(table, h);
+        foreach (var h in new[] { "Code", "Customer", "Container", "OUT", "IN", "Net" }) ReportPdfTableCells.Header(table, h);
         if (result.Summary.Count == 0)
         {
             table.Cell().ColumnSpan(6u).Padding(6).Text("No matching movements.").Italic();
@@ -135,11 +135,8 @@ internal sealed class WeeklyMovementsReportPdfService(
         }
         foreach (var row in result.Summary)
         {
-            Body(table, row.CustomerCode); Body(table, row.CustomerName); Body(table, row.ContainerType);
-            Body(table, row.OutQuantity.ToString("N0")); Body(table, row.InQuantity.ToString("N0")); Body(table, row.NetQuantity.ToString("N0"));
+            ReportPdfTableCells.Body(table, row.CustomerCode ?? ""); ReportPdfTableCells.Body(table, row.CustomerName ?? ""); ReportPdfTableCells.Body(table, row.ContainerType ?? "");
+            ReportPdfTableCells.Body(table, row.OutQuantity.ToString("N0")); ReportPdfTableCells.Body(table, row.InQuantity.ToString("N0")); ReportPdfTableCells.Body(table, row.NetQuantity.ToString("N0"));
         }
     }
-
-    private static void Header(TableDescriptor table, string text) => table.Cell().Background(Colors.Grey.Lighten2).Padding(4).Text(text).SemiBold();
-    private static void Body(TableDescriptor table, string text) => table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(2.2f).PaddingHorizontal(3).Text(text ?? "");
 }

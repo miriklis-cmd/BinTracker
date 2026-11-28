@@ -80,6 +80,40 @@ public sealed class MovementCorrectionConcurrencyTests
         Assert.All(originals, x => Assert.NotNull(x.CorrectedByMovementId));
     }
 
+    [Fact]
+    public async Task Harness_disposal_removes_the_complete_owned_root()
+    {
+        string root;
+        await using (var h = await ConcurrentHarness.Create())
+        {
+            root = h.RootPath;
+            Assert.True(Directory.Exists(Path.Combine(root, "active")));
+            Assert.True(Directory.Exists(Path.Combine(root, "backups")));
+            Assert.True(Directory.Exists(Path.Combine(root, "locks")));
+            Assert.True(File.Exists(Path.Combine(root, "pending.json.publish-lock")));
+        }
+
+        Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
+    public async Task Harness_creation_failure_preserves_the_primary_error_and_removes_the_owned_root()
+    {
+        var expected = new InvalidOperationException("injected harness creation failure");
+        string? root = null;
+
+        var actual = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            ConcurrentHarness.Create(ownedRoot =>
+            {
+                root = ownedRoot;
+                throw expected;
+            }));
+
+        Assert.Same(expected, actual);
+        Assert.NotNull(root);
+        Assert.False(Directory.Exists(root));
+    }
+
     private static async Task<(object? Value, Exception? Error)> Capture(Func<Task<object>> action)
     { try { return (await action(), null); } catch (Exception ex) { return (null, ex); } }
     private static async Task<(object? Value, Exception? Error)> Capture<T>(Func<Task<T>> action)
@@ -87,34 +121,64 @@ public sealed class MovementCorrectionConcurrencyTests
 
     private sealed class ConcurrentHarness : IAsyncDisposable
     {
-        private readonly string path;
+        private readonly string root;
         private readonly ServiceProvider[] providers;
         public IDbContextFactory<BinTrackerDbContext> Factory { get; }
+        internal string RootPath => root;
         private int customerId;
-        private ConcurrentHarness(string path, ServiceProvider[] providers, IDbContextFactory<BinTrackerDbContext> factory)
-            => (this.path, this.providers, Factory) = (path, providers, factory);
-        public static async Task<ConcurrentHarness> Create()
+        private ConcurrentHarness(string root, ServiceProvider[] providers,
+            IDbContextFactory<BinTrackerDbContext> factory)
+            => (this.root, this.providers, Factory) = (root, providers, factory);
+        public static async Task<ConcurrentHarness> Create(Action<string>? beforeOwnershipTransfer = null)
         {
-            var path = Path.Combine(Path.GetTempPath(), $"bintracker-correction-{Guid.NewGuid():N}.db");
+            var root = Path.Combine(Path.GetTempPath(), $"bintracker-correction-{Guid.NewGuid():N}");
+            var activeDirectory = Path.Combine(root, "active");
+            Directory.CreateDirectory(activeDirectory);
+            var path = Path.Combine(activeDirectory, "BinTracker.db");
             var connection = $"Data Source={path};Cache=Shared;Default Timeout=30";
             ServiceProvider Make()
             {
                 var services = new ServiceCollection();
-                services.AddDbContextFactory<BinTrackerDbContext>(o => o.UseSqlite(connection));
+                services.AddDbContextFactory<BinTrackerDbContext>(o => o.UseSqlite(connection)
+                    .AddInterceptors(SqliteUtf16Length.ConnectionInterceptor.Instance));
                 services.AddBinTrackerServices(); return services.BuildServiceProvider();
             }
             var providers = new[] { Make(), Make() };
             var factory = providers[0].GetRequiredService<IDbContextFactory<BinTrackerDbContext>>();
-            var h = new ConcurrentHarness(path, providers, factory);
-            await using var db = await factory.CreateDbContextAsync(); await DatabaseSetup.InitializeSqliteAsync(db);
-            var users = new[] {
-                new UserAccount { Username="one", DisplayName="One", PasswordHash="x", PasswordSalt="x", Role=UserRole.Administrator, IsActive=true },
-                new UserAccount { Username="two", DisplayName="Two", PasswordHash="x", PasswordSalt="x", Role=UserRole.Administrator, IsActive=true }};
-            var customer = new Customer { CustomerCode="RACE", Name="Race Customer" };
-            db.AddRange(users[0], users[1], customer); await db.SaveChangesAsync(); h.customerId = customer.Id;
-            providers[0].GetRequiredService<UserSession>().SignIn(users[0]);
-            providers[1].GetRequiredService<UserSession>().SignIn(users[1]);
-            return h;
+            var h = new ConcurrentHarness(root, providers, factory);
+            try
+            {
+                await using (var compatibilityDb = await factory.CreateDbContextAsync())
+                    await DatabaseSetup.InitializeSqliteAsync(compatibilityDb);
+                using (var ready = await new SqliteStartupDatabaseCoordinator(path,
+                    Path.Combine(root, "backups"), Path.Combine(root, "locks"),
+                    Path.Combine(root, "pending.json")).StartAsync())
+                    Assert.Equal(19, ready.SchemaVersion);
+                await using var db = await factory.CreateDbContextAsync();
+                var users = new[] {
+                    new UserAccount { Username="one", DisplayName="One", PasswordHash="x", PasswordSalt="x", Role=UserRole.Administrator, IsActive=true },
+                    new UserAccount { Username="two", DisplayName="Two", PasswordHash="x", PasswordSalt="x", Role=UserRole.Administrator, IsActive=true }};
+                var customer = new Customer { CustomerCode="RACE", Name="Race Customer" };
+                db.AddRange(users[0], users[1], customer); await db.SaveChangesAsync(); h.customerId = customer.Id;
+                providers[0].GetRequiredService<UserSession>().SignIn(users[0]);
+                providers[1].GetRequiredService<UserSession>().SignIn(users[1]);
+                beforeOwnershipTransfer?.Invoke(root);
+                return h;
+            }
+            catch (Exception creationFailure)
+            {
+                try
+                {
+                    await h.DisposeAsync();
+                }
+                catch (Exception cleanupFailure)
+                {
+                    throw new AggregateException(
+                        "Concurrent harness creation failed and owned-root cleanup also failed.",
+                        creationFailure, cleanupFailure);
+                }
+                throw;
+            }
         }
         public IMovementCorrectionService Service(int index) => providers[index].GetRequiredService<IMovementCorrectionService>();
         public CorrectMovementRequest Correction(long id, int quantity, string reason, Guid? operation = null) =>
@@ -127,7 +191,7 @@ public sealed class MovementCorrectionConcurrencyTests
         {
             foreach (var provider in providers) await provider.DisposeAsync();
             SqliteConnection.ClearAllPools();
-            if (File.Exists(path)) File.Delete(path);
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
     }
 }

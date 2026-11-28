@@ -120,7 +120,10 @@ public static class DatabaseSetup
     {
         var created = await db.Database.EnsureCreatedAsync();
         if (created)
+        {
             await PreserveFreshSchema16BatchDetachAsync(db);
+            await PreserveFreshSchema16CommunicationsBoundaryAsync(db);
+        }
 
         // From Alpha 6 onward, database changes are applied in explicit numbered steps.
         // This replaces the earlier collection of ad-hoc "if missing" upgrade statements.
@@ -152,6 +155,23 @@ public static class DatabaseSetup
     // startup is exclusively InitializeAsync -> IStartupDatabaseCoordinator.
     internal static Task InitializeSqliteAsync(BinTrackerDbContext db) =>
         InitializeSchema16CompatibilityAsync(db);
+
+    private static Task PreserveFreshSchema16CommunicationsBoundaryAsync(BinTrackerDbContext db) =>
+        db.Database.ExecuteSqlRawAsync("""
+            DROP TABLE IF EXISTS CommunicationAttempts;
+            DROP TABLE IF EXISTS CommunicationCommandReceipts;
+            DROP TABLE IF EXISTS CommunicationMessageApprovalBindings;
+            DROP TABLE IF EXISTS CommunicationApprovalDecisions;
+            DROP TABLE IF EXISTS CommunicationMessageBalances;
+            DROP TABLE IF EXISTS CommunicationMessageRevisions;
+            DROP TABLE IF EXISTS CommunicationMessages;
+            DROP TABLE IF EXISTS CommunicationRunRevisions;
+            DROP TABLE IF EXISTS CommunicationActiveCycles;
+            DROP TABLE IF EXISTS CommunicationRuns;
+            DROP TABLE IF EXISTS CommunicationUserPermissions;
+            DROP TABLE IF EXISTS CommunicationSettings;
+            ALTER TABLE UserAccounts DROP COLUMN AuthorizationRevision;
+            """);
 
     private static async Task PreserveFreshSchema16BatchDetachAsync(BinTrackerDbContext db)
     {

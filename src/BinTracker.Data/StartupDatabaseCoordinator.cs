@@ -11,6 +11,7 @@ public enum StartupDatabaseState
     Schema16ActivationRequired,
     Schema17UpgradeRequired,
     Schema18ValidationRequired,
+    Schema19ValidationRequired,
     UnsupportedFutureSchema,
     PartialOrCorrupt,
     Unknown
@@ -51,6 +52,11 @@ public enum StartupDatabasePhase
     Schema18BackupVerified,
     Schema18Migration,
     Schema18Published,
+    Schema19Preflight,
+    Schema19Backup,
+    Schema19BackupVerified,
+    Schema19Migration,
+    Schema19Published,
     NativeStructure,
     NativeHealth,
     RuntimeTransition,
@@ -84,7 +90,7 @@ public sealed class StartupDatabaseException(
 }
 
 /// <summary>
-/// Proof of validated schema18 readiness for an activated host. The host must
+/// Proof of validated schema19 readiness for an activated host. The host must
 /// retain this session until all database users have stopped.
 /// </summary>
 public sealed class StartupDatabaseSession : IDisposable
@@ -99,7 +105,7 @@ public sealed class StartupDatabaseSession : IDisposable
 
     public StartupDatabaseState InitialState { get; }
     public string PhysicalIdentity { get; }
-    public int SchemaVersion => SqliteSchema18Definition.TargetSchemaVersion;
+    public int SchemaVersion => SqliteSchema19Definition.TargetSchemaVersion;
     public bool IsReadyForActivatedHost => ownership is not null;
     public void Dispose() => Interlocked.Exchange(ref ownership, null)?.Dispose();
 }
@@ -123,6 +129,7 @@ public sealed partial class SqliteStartupDatabaseCoordinator : IStartupDatabaseC
     private readonly SqliteLineageMigrationPreflight preflight = new();
     private readonly SqliteLineageSchema17Migrator migrator;
     private readonly SqliteSchema18Migrator integrityMigrator;
+    private readonly SqliteSchema19Migrator communicationsMigrator;
     private readonly Func<StartupDatabasePhase, Task>? checkpoint;
 
     public SqliteStartupDatabaseCoordinator(string databasePath, string? backupDirectory = null,
@@ -135,7 +142,8 @@ public sealed partial class SqliteStartupDatabaseCoordinator : IStartupDatabaseC
         Func<SqliteConnection, SqliteTransaction, Task>? beforePublicationValidation = null, Action? afterCommit = null,
         Action<PendingDatabaseOperationCleanupStep>? pendingCleanup = null,
         Action<PendingDatabaseOperationState>? pendingStatePersist = null,
-        ISchema18FailureInjector? integrityFailures = null, Action? integrityAfterCommit = null)
+        ISchema18FailureInjector? integrityFailures = null, Action? integrityAfterCommit = null,
+        ISchema19FailureInjector? communicationsFailures = null, Action? communicationsAfterCommit = null)
     {
         this.databasePath = Path.GetFullPath(databasePath);
         this.backupDirectory = Path.GetFullPath(backupDirectory ?? DatabaseConfiguration.LineageRecoveryFolder);
@@ -150,6 +158,7 @@ public sealed partial class SqliteStartupDatabaseCoordinator : IStartupDatabaseC
             AfterCommit = afterCommit
         };
         integrityMigrator = new(integrityFailures) { AfterCommit = integrityAfterCommit };
+        communicationsMigrator = new(communicationsFailures) { AfterCommit = communicationsAfterCommit };
     }
 
     public async Task<StartupDatabaseSession> StartAsync(CancellationToken cancellationToken = default)
@@ -327,7 +336,7 @@ public sealed partial class SqliteStartupDatabaseCoordinator : IStartupDatabaseC
                 var observed = await InspectAsync(databasePath, cancellationToken);
                 initial = observed.State;
                 RejectUnstartable(observed);
-                if (initial != StartupDatabaseState.Schema18ValidationRequired)
+                if (initial != StartupDatabaseState.Schema19ValidationRequired)
                 {
                     var identity = ownership.Identity;
                     ownership.Dispose();
@@ -430,7 +439,38 @@ public sealed partial class SqliteStartupDatabaseCoordinator : IStartupDatabaseC
                 state = (await InspectAsync(databasePath, cancellationToken)).State;
             }
 
-            if (state != StartupDatabaseState.Schema18ValidationRequired)
+            if (state == StartupDatabaseState.Schema18ValidationRequired)
+            {
+                var upgrade = ownership.UpgradeLease ?? throw new StartupFault(StartupDatabaseFailure.OwnershipUnavailable);
+                await ValidateSchema18ForUpgradeAsync(ownership, cancellationToken);
+                phase = StartupDatabasePhase.Schema19Preflight;
+                await ReachAsync(phase);
+                ownership.VerifyIdentity();
+                var communicationsPreflight = await new SqliteSchema19Preflight()
+                    .InspectAsync(databasePath, cancellationToken);
+
+                phase = StartupDatabasePhase.Schema19Backup;
+                await ReachAsync(phase);
+                var communicationsBackups = new SqliteSchema19BackupService();
+                var communicationsBackup = await communicationsBackups.CreateVerifiedAsync(
+                    upgrade, backupDirectory, communicationsPreflight, cancellationToken);
+                phase = StartupDatabasePhase.Schema19BackupVerified;
+                await ReachAsync(phase);
+                ownership.VerifyIdentity();
+                await SqliteStartupInspection.RequireEquivalentAsync(
+                    databasePath, communicationsBackup.BackupPath, cancellationToken);
+
+                phase = StartupDatabasePhase.Schema19Migration;
+                await ReachAsync(phase);
+                mutationAttempted = true;
+                await communicationsMigrator.MigrateAsync(upgrade, communicationsPreflight,
+                    communicationsBackup, cancellationToken);
+                phase = StartupDatabasePhase.Schema19Published;
+                await ReachAsync(phase);
+                state = (await InspectAsync(databasePath, cancellationToken)).State;
+            }
+
+            if (state != StartupDatabaseState.Schema19ValidationRequired)
                 throw new StartupFault(StartupDatabaseFailure.PartialOrCorrupt);
 
             phase = StartupDatabasePhase.NativeStructure;
@@ -490,10 +530,10 @@ public sealed partial class SqliteStartupDatabaseCoordinator : IStartupDatabaseC
         await using var tx = c.BeginTransaction(System.Data.IsolationLevel.Serializable, deferred: true);
         var state = await SqliteStartupInspection.InspectAsync(c, tx, ownership.Identity, token);
         RejectUnstartable(state);
-        if (state.State != StartupDatabaseState.Schema18ValidationRequired)
+        if (state.State != StartupDatabaseState.Schema19ValidationRequired)
             throw new StartupFault(StartupDatabaseFailure.PartialOrCorrupt);
         await SqliteSchema17Capabilities.ValidateAsync(c, tx, token);
-        await SqliteSchema18Preflight.ValidateTargetAsync(c, tx, token);
+        await SqliteSchema19Preflight.ValidateTargetAsync(c, tx, token);
         if (beforeHealth is not null) await beforeHealth();
         try
         {
@@ -520,6 +560,32 @@ public sealed partial class SqliteStartupDatabaseCoordinator : IStartupDatabaseC
         if (state.State != StartupDatabaseState.Schema17UpgradeRequired)
             throw new StartupFault(StartupDatabaseFailure.PartialOrCorrupt);
         await SqliteSchema17Capabilities.ValidateAsync(c, tx, token);
+        try
+        {
+            await SqliteLineageSchema17Migrator.ValidateStructuralAndCurrentHealthAsync(c, tx,
+                "STARTUP_LINEAGE_TABLE_MISSING", "STARTUP_LINEAGE_HEALTH_INVALID", token,
+                () => new StartupFault(StartupDatabaseFailure.CurrentHealthInvalid));
+            await SqliteOperationalMovementProjectionAuthority.QueryInSnapshotAsync(c, tx,
+                OperationalMovementProjectionScope.All(), token);
+        }
+        catch (Exception ex) when (ex is OperationalMovementProjectionException or OverflowException)
+        {
+            throw new StartupFault(StartupDatabaseFailure.CurrentHealthInvalid, ex);
+        }
+        ownership.VerifyIdentity();
+    }
+
+    private async Task ValidateSchema18ForUpgradeAsync(Ownership ownership, CancellationToken token,
+        string? selectedPath = null)
+    {
+        ownership.VerifyIdentity();
+        await using var c = await SqliteStartupInspection.OpenAsync(selectedPath ?? databasePath, token);
+        await using var tx = c.BeginTransaction(System.Data.IsolationLevel.Serializable, deferred: true);
+        var state = await SqliteStartupInspection.InspectAsync(c, tx, ownership.Identity, token);
+        if (state.State != StartupDatabaseState.Schema18ValidationRequired)
+            throw new StartupFault(StartupDatabaseFailure.PartialOrCorrupt);
+        await SqliteSchema17Capabilities.ValidateAsync(c, tx, token);
+        await SqliteSchema18Preflight.ValidateTargetAsync(c, tx, token);
         try
         {
             await SqliteLineageSchema17Migrator.ValidateStructuralAndCurrentHealthAsync(c, tx,
@@ -588,10 +654,11 @@ public sealed partial class SqliteStartupDatabaseCoordinator : IStartupDatabaseC
         OperationCanceledException => StartupDatabaseFailure.Cancelled,
         DatabaseUpgradeUnavailableException => phase == StartupDatabasePhase.RuntimeTransition
             ? StartupDatabaseFailure.RuntimeParticipationFailed : StartupDatabaseFailure.OwnershipUnavailable,
-        _ when phase is StartupDatabasePhase.Preflight or StartupDatabasePhase.Schema18Preflight => StartupDatabaseFailure.PreflightRejected,
+        _ when phase is StartupDatabasePhase.Preflight or StartupDatabasePhase.Schema18Preflight or StartupDatabasePhase.Schema19Preflight => StartupDatabaseFailure.PreflightRejected,
         _ when phase is StartupDatabasePhase.Backup or StartupDatabasePhase.BackupVerified or
-            StartupDatabasePhase.Schema18Backup or StartupDatabasePhase.Schema18BackupVerified => StartupDatabaseFailure.BackupFailed,
-        _ when phase is StartupDatabasePhase.Migration or StartupDatabasePhase.Schema18Migration => StartupDatabaseFailure.MigrationFailed,
+            StartupDatabasePhase.Schema18Backup or StartupDatabasePhase.Schema18BackupVerified or
+            StartupDatabasePhase.Schema19Backup or StartupDatabasePhase.Schema19BackupVerified => StartupDatabaseFailure.BackupFailed,
+        _ when phase is StartupDatabasePhase.Migration or StartupDatabasePhase.Schema18Migration or StartupDatabasePhase.Schema19Migration => StartupDatabaseFailure.MigrationFailed,
         _ => StartupDatabaseFailure.InfrastructureFailure
     };
 

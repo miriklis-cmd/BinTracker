@@ -100,7 +100,7 @@ internal sealed class MonthlySummaryReportPdfService(
                                      "OUT", "IN", "Net"
                                  })
                         {
-                            Header(table, heading);
+                            ReportPdfTableCells.Header(table, heading);
                         }
 
                         if (result.Rows.Count == 0)
@@ -115,12 +115,12 @@ internal sealed class MonthlySummaryReportPdfService(
                         {
                             foreach (var row in result.Rows)
                             {
-                                Body(table, row.CustomerCode);
-                                Body(table, row.CustomerName);
-                                Body(table, row.ContainerType);
-                                Body(table, row.OutQuantity.ToString("N0"));
-                                Body(table, row.InQuantity.ToString("N0"));
-                                Body(table, row.NetQuantity.ToString("N0"));
+                                ReportPdfTableCells.Body(table, row.CustomerCode ?? "");
+                                ReportPdfTableCells.Body(table, row.CustomerName ?? "");
+                                ReportPdfTableCells.Body(table, row.ContainerType ?? "");
+                                ReportPdfTableCells.Body(table, row.OutQuantity.ToString("N0"));
+                                ReportPdfTableCells.Body(table, row.InQuantity.ToString("N0"));
+                                ReportPdfTableCells.Body(table, row.NetQuantity.ToString("N0"));
                             }
                         }
                     });
@@ -160,23 +160,4 @@ internal sealed class MonthlySummaryReportPdfService(
 
         return output.ToArray();
     }
-
-    private static void Header(
-        TableDescriptor table,
-        string text) =>
-        table.Cell()
-            .Background(Colors.Grey.Lighten2)
-            .Padding(4)
-            .Text(text)
-            .SemiBold();
-
-    private static void Body(
-        TableDescriptor table,
-        string text) =>
-        table.Cell()
-            .BorderBottom(0.5f)
-            .BorderColor(Colors.Grey.Lighten2)
-            .PaddingVertical(2.2f)
-            .PaddingHorizontal(3)
-            .Text(text ?? "");
 }

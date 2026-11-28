@@ -198,6 +198,7 @@ public sealed class ApplicationSettings
 public sealed class UserAccount
 {
     public int Id { get; set; }
+    public long AuthorizationRevision { get; set; } = 1;
     public string Username { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;

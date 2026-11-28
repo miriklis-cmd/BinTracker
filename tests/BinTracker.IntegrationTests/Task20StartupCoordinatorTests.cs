@@ -41,7 +41,7 @@ public sealed class Task20StartupCoordinatorTests
         using var ready = await f.Coordinator(p => { phases.Add(p); return Task.CompletedTask; }).StartAsync();
         Assert.True(ready.IsReadyForActivatedHost);
         Assert.Equal(StartupDatabaseState.Schema16ActivationRequired, ready.InitialState);
-        Assert.Equal(18, await f.ScalarAsync("SELECT Version FROM SchemaVersion WHERE Id=1"));
+        Assert.Equal(19, await f.ScalarAsync("SELECT Version FROM SchemaVersion WHERE Id=1"));
         Assert.Equal(1, await ReversalForeignKeyCountAsync(f, "BinMovements", "Id", "RESTRICT"));
         Assert.True(phases.IndexOf(StartupDatabasePhase.Preflight) < phases.IndexOf(StartupDatabasePhase.Backup));
         Assert.True(phases.IndexOf(StartupDatabasePhase.BackupVerified) < phases.IndexOf(StartupDatabasePhase.SourceVerification));
@@ -49,7 +49,7 @@ public sealed class Task20StartupCoordinatorTests
         Assert.True(phases.IndexOf(StartupDatabasePhase.Schema17Published) < phases.IndexOf(StartupDatabasePhase.NativeStructure));
         Assert.True(phases.IndexOf(StartupDatabasePhase.NativeHealth) < phases.IndexOf(StartupDatabasePhase.RuntimeTransition));
         Assert.True(phases.IndexOf(StartupDatabasePhase.RuntimeReacquired) < phases.IndexOf(StartupDatabasePhase.FinalValidation));
-        Assert.Equal(2, Directory.GetFiles(Backups(f), "*.manifest.json").Length);
+        AssertBackupPurposes(f, preLineage: 1, preSchema18: 1, preSchema19: 1);
     }
 
     [Theory]
@@ -100,7 +100,7 @@ public sealed class Task20StartupCoordinatorTests
         Assert.Equal(1, await ReversalForeignKeyCountAsync(f, "BinMovements", "Id", "RESTRICT"));
         using var ready = await f.Coordinator().StartAsync();
         Assert.True(ready.IsReadyForActivatedHost);
-        Assert.Equal(18, await f.ScalarAsync("SELECT Version FROM SchemaVersion WHERE Id=1"));
+        Assert.Equal(19, await f.ScalarAsync("SELECT Version FROM SchemaVersion WHERE Id=1"));
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class Task20StartupCoordinatorTests
         phases.Clear();
         var before = await f.StateAsync();
         using var later = await f.Coordinator(p => { phases.Add(p); return Task.CompletedTask; }).StartAsync();
-        Assert.Equal(StartupDatabaseState.Schema18ValidationRequired, later.InitialState);
+        Assert.Equal(StartupDatabaseState.Schema19ValidationRequired, later.InitialState);
         Assert.DoesNotContain(StartupDatabasePhase.Preflight, phases);
         Assert.DoesNotContain(StartupDatabasePhase.Backup, phases);
         Assert.DoesNotContain(StartupDatabasePhase.Migration, phases);
@@ -271,7 +271,7 @@ public sealed class Task20StartupCoordinatorTests
                         File.Replace(PathOf(f) + ".swap", PathOf(f), PathOf(f) + ".old");
                         Assert.NotEqual(identity, WindowsFileIdentity.Get(PathOf(f)));
                         break;
-                    case "schema": await f.ExecuteAsync("UPDATE SchemaVersion SET Version=19"); break;
+                    case "schema": await f.ExecuteAsync("UPDATE SchemaVersion SET Version=20"); break;
                     case "health": await f.ExecuteAsync("UPDATE LogicalMovementBatches SET CurrentGenerationNumber=99"); break;
                     case "structure": await f.ExecuteAsync("DROP INDEX IX_LogicalMovementLines_RootMovementId"); break;
                 }
@@ -284,7 +284,7 @@ public sealed class Task20StartupCoordinatorTests
                 "health" => StartupDatabaseFailure.CurrentHealthInvalid,
                 _ => StartupDatabaseFailure.StructuralCapabilityMissing
             }, failure.Failure);
-            Assert.Equal(change == "schema" ? 19 : 18, failure.PersistedState.SchemaVersion);
+            Assert.Equal(change == "schema" ? 20 : 19, failure.PersistedState.SchemaVersion);
             Assert.Equal(WindowsFileIdentity.Get(PathOf(f)), failure.PersistedState.PhysicalIdentity);
             Assert.Equal(1, await f.ScalarAsync("SELECT COUNT(*) FROM LogicalMovementBatches"));
         }
@@ -342,11 +342,11 @@ public sealed class Task20StartupCoordinatorTests
         using var loserReady = await second;
         Assert.Equal(1, creators);
         Assert.Equal(StartupDatabaseState.Absent, ready.InitialState);
-        Assert.Equal(StartupDatabaseState.Schema18ValidationRequired, loserReady.InitialState);
+        Assert.Equal(StartupDatabaseState.Schema19ValidationRequired, loserReady.InitialState);
         Assert.Equal(ready.PhysicalIdentity, loserReady.PhysicalIdentity);
         Assert.True(loserReady.IsReadyForActivatedHost);
-        Assert.Equal(2, Directory.GetFiles(sandbox.Backups, "*.manifest.json").Length);
-        Assert.Equal(18, ready.SchemaVersion);
+        AssertBackupPurposes(sandbox.Backups, preLineage: 1, preSchema18: 1, preSchema19: 1);
+        Assert.Equal(19, ready.SchemaVersion);
     }
 
     [Fact]
@@ -382,7 +382,7 @@ public sealed class Task20StartupCoordinatorTests
         finally { proceed.TrySetResult(); }
         using var ready = await first;
         Assert.True(ready.IsReadyForActivatedHost);
-        Assert.Equal(2, Directory.GetFiles(sandbox.Backups, "*.manifest.json").Length);
+        AssertBackupPurposes(sandbox.Backups, preLineage: 1, preSchema18: 1, preSchema19: 1);
     }
 
     [Fact]
@@ -461,7 +461,7 @@ public sealed class Task20StartupCoordinatorTests
             Assert.False(failure.SchemaMutationAttempted);
             Assert.Equal(competitor?.PhysicalIdentity, failure.PersistedState.PhysicalIdentity);
             Assert.Equal(WindowsFileIdentity.Get(PathOf(target)), failure.PersistedState.PhysicalIdentity);
-            Assert.Equal(18, failure.PersistedState.SchemaVersion);
+            Assert.Equal(19, failure.PersistedState.SchemaVersion);
             Assert.Equal(11, await target.ScalarAsync("SELECT Quantity FROM BinMovements"));
             Assert.Equal(competingSourceState, await competingSource.StateAsync());
             Assert.Equal(competingSourceContent, await RetainedContentAsync(target));
@@ -508,8 +508,8 @@ public sealed class Task20StartupCoordinatorTests
         Assert.Equal(StartupDatabaseState.Pre16UpgradeRequired, ready.InitialState);
         Assert.Equal(identity, ready.PhysicalIdentity);
         Assert.True(visited.IndexOf(StartupDatabasePhase.BaselineProgression) < visited.IndexOf(StartupDatabasePhase.Preflight));
-        Assert.Equal(18, await f.ScalarAsync("SELECT Version FROM SchemaVersion"));
-        Assert.Equal(2, Directory.GetFiles(Backups(f), "*.manifest.json").Length);
+        Assert.Equal(19, await f.ScalarAsync("SELECT Version FROM SchemaVersion"));
+        AssertBackupPurposes(f, preLineage: 1, preSchema18: 1, preSchema19: 1);
     }
 
     [Theory]
@@ -545,7 +545,7 @@ public sealed class Task20StartupCoordinatorTests
         Assert.Equal(StartupDatabaseState.Schema16ActivationRequired, ready.InitialState);
         Assert.Equal(0, await f.ScalarAsync("SELECT COUNT(*) FROM BinMovements"));
         Assert.Single(Directory.GetFiles(Path.GetDirectoryName(PathOf(f)) ?? string.Empty, "*.before-replacement-*.db"));
-        Assert.Equal(3, Directory.GetFiles(Backups(f), "*.manifest.json").Length);
+        AssertBackupPurposes(f, preLineage: 1, preSchema18: 2, preSchema19: 2);
     }
 
     [Fact]
@@ -645,9 +645,9 @@ public sealed class Task20StartupCoordinatorTests
             return Task.CompletedTask;
         }).StartAsync(cancelled.Token));
         Assert.Equal(StartupDatabaseFailure.Cancelled, failure.Failure);
-        Assert.Equal(18, failure.PersistedState.SchemaVersion);
+        Assert.Equal(19, failure.PersistedState.SchemaVersion);
         Assert.True(failure.SchemaMutationAttempted);
-        Assert.Equal(18, await f.ScalarAsync("SELECT Version FROM SchemaVersion"));
+        Assert.Equal(19, await f.ScalarAsync("SELECT Version FROM SchemaVersion"));
         using var released = Gate(f).AcquireUpgrade(PathOf(f));
     }
 
@@ -688,7 +688,7 @@ public sealed class Task20StartupCoordinatorTests
         }).StartAsync());
         Assert.Equal(StartupDatabaseFailure.CurrentHealthInvalid, failure.Failure);
         Assert.Equal(StartupDatabasePhase.FinalValidation, failure.Phase);
-        Assert.Equal(18, failure.PersistedState.SchemaVersion);
+        Assert.Equal(19, failure.PersistedState.SchemaVersion);
         Assert.Equal(99, await f.ScalarAsync("SELECT CurrentGenerationNumber FROM LogicalMovementBatches"));
         using var released = Gate(f).AcquireUpgrade(PathOf(f));
     }
@@ -707,9 +707,9 @@ public sealed class Task20StartupCoordinatorTests
         Assert.NotEqual(oldIdentity, ready.PhysicalIdentity);
         Assert.NotEqual(WindowsFileIdentity.Get(PathOf(source)), ready.PhysicalIdentity);
         Assert.Equal(sourceState, await source.StateAsync());
-        Assert.Equal(18, ready.SchemaVersion);
+        Assert.Equal(19, ready.SchemaVersion);
         Assert.Equal(sourceContent, await RetainedContentAsync(target));
-        Assert.Single(Directory.GetFiles(Backups(target), "*.manifest.json"));
+        AssertBackupPurposes(target, preLineage: 0, preSchema18: 1, preSchema19: 1);
     }
 
     [Fact]
@@ -722,8 +722,8 @@ public sealed class Task20StartupCoordinatorTests
         Assert.Equal(StartupDatabaseState.Schema17UpgradeRequired, ready.InitialState);
         Assert.Equal(WindowsFileIdentity.Get(target.Path), ready.PhysicalIdentity);
         Assert.NotEqual(WindowsFileIdentity.Get(PathOf(source)), ready.PhysicalIdentity);
-        Assert.Equal(18, ready.SchemaVersion);
-        Assert.Single(Directory.GetFiles(target.Backups, "*.manifest.json"));
+        Assert.Equal(19, ready.SchemaVersion);
+        AssertBackupPurposes(target.Backups, preLineage: 0, preSchema18: 1, preSchema19: 1);
     }
 
     [Fact]
@@ -807,14 +807,14 @@ public sealed class Task20StartupCoordinatorTests
     {
         await using var target = await Task20Fixture.CreateAsync();
         await using var source = await Task20Fixture.CreateAsync();
-        await source.ExecuteAsync("UPDATE SchemaVersion SET Version=19");
+        await source.ExecuteAsync("UPDATE SchemaVersion SET Version=20");
         var oldIdentity = WindowsFileIdentity.Get(PathOf(target));
         var before = await target.StateAsync();
         var failure = await Assert.ThrowsAsync<StartupDatabaseException>(() => target.Coordinator().LoadAsync(PathOf(source)));
         Assert.Equal(StartupDatabaseFailure.UnsupportedSchema, failure.Failure);
         Assert.Equal(oldIdentity, failure.PersistedState.PhysicalIdentity);
         Assert.Equal(before, await target.StateAsync());
-        Assert.Equal(19, await source.ScalarAsync("SELECT Version FROM SchemaVersion"));
+        Assert.Equal(20, await source.ScalarAsync("SELECT Version FROM SchemaVersion"));
     }
 
     [Fact]
@@ -855,6 +855,27 @@ public sealed class Task20StartupCoordinatorTests
     private static string Root(Task20Fixture f) => Directory.GetParent(Path.GetDirectoryName(PathOf(f)) ?? throw new InvalidOperationException())?.FullName
         ?? throw new InvalidOperationException();
     private static string Backups(Task20Fixture f) => System.IO.Path.Combine(Root(f), "startup-backups");
+
+    private static void AssertBackupPurposes(Task20Fixture fixture,
+        int preLineage, int preSchema18, int preSchema19) =>
+        AssertBackupPurposes(Backups(fixture), preLineage, preSchema18, preSchema19);
+
+    private static void AssertBackupPurposes(string backupDirectory,
+        int preLineage, int preSchema18, int preSchema19)
+    {
+        var purposes = Directory.GetFiles(backupDirectory, "*.manifest.json")
+            .Select(path =>
+            {
+                using var document = JsonDocument.Parse(File.ReadAllText(path));
+                return document.RootElement.GetProperty("Purpose").GetString();
+            })
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(preLineage + preSchema18 + preSchema19, purposes.Length);
+        Assert.Equal(preLineage, purposes.Count(x => x == "PreLineageUpgradeRecovery"));
+        Assert.Equal(preSchema18, purposes.Count(x => x == "PreSchema18IntegrityUpgradeRecovery"));
+        Assert.Equal(preSchema19, purposes.Count(x => x == "PreCommunicationsSchema19UpgradeRecovery"));
+    }
     private static WindowsFileDatabaseUpgradeGate Gate(Task20Fixture f) => new(System.IO.Path.Combine(Root(f), "startup-locks"),
         new PendingDatabaseOperationConflictProbe(System.IO.Path.Combine(Root(f), "pending.json")));
 
@@ -922,7 +943,7 @@ public sealed class Task20StartupCoordinatorTests
             while (await reader.ReadAsync()) tables.Add(reader.GetString(0));
 
         var evidence = new List<string>();
-        foreach (var table in tables)
+        foreach (var table in tables.Where(table => !SqliteSchema19Definition.Tables.Contains(table)))
         {
             command.CommandText = $"SELECT name FROM pragma_table_info('{table.Replace("'", "''")}') ORDER BY cid";
             var columns = new List<string>();
@@ -931,6 +952,7 @@ public sealed class Task20StartupCoordinatorTests
                 {
                     var column = reader.GetString(0);
                     if (column != SqliteSchema18Definition.GuardColumn &&
+                        (table != "UserAccounts" || column != "AuthorizationRevision") &&
                         (table != "SchemaVersion" || column is not ("Version" or "UpdatedUtc")))
                         columns.Add(column);
                 }
@@ -979,7 +1001,7 @@ public sealed class Task20StartupCoordinatorTests
         using var ready = await f.Coordinator(migrationFailures: injector).StartAsync();
         Assert.True(checkedOwnership);
         Assert.Equal(7, await f.ScalarAsync("SELECT Quantity FROM BinMovements"));
-        Assert.Equal(18, await f.ScalarAsync("SELECT Version FROM SchemaVersion"));
+        Assert.Equal(19, await f.ScalarAsync("SELECT Version FROM SchemaVersion"));
     }
 
     [Theory]

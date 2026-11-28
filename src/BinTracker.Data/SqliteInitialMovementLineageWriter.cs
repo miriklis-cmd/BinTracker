@@ -101,7 +101,7 @@ internal sealed class SqliteInitialMovementLineageWriter(
                 connection, transaction, "SELECT Version FROM SchemaVersion WHERE Id=1;");
             var schemaVersion = Convert.ToInt32(await version.ExecuteScalarAsync(cancellationToken));
             if (schemaVersion < SqliteLineageSchema17Migrator.TargetSchemaVersion ||
-                schemaVersion > SqliteSchema18Definition.TargetSchemaVersion)
+                schemaVersion > SqliteSchema19Definition.TargetSchemaVersion)
             {
                 throw new InvalidOperationException(SchemaRequired);
             }

@@ -9,6 +9,7 @@ public interface IUserContext
     string Username { get; }
     string DisplayName { get; }
     UserRole Role { get; }
+    long AuthorizationRevision => 1;
     bool MustChangePassword { get; }
     bool IsAuthenticated { get; }
 }

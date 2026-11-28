@@ -59,6 +59,17 @@ internal sealed class TransactionalAuditScope(
             before,
             after);
 
+    public AuditEvent AppendAs(
+        AuthorizedUser actor,
+        string action,
+        string entityType,
+        string? entityId,
+        string description,
+        object? before = null,
+        object? after = null) =>
+        AppendAuthentication(action, entityType, entityId, description,
+            actor.UserId, actor.Username, true, before, after);
+
     public AuditEvent AppendAuthentication(
         string action,
         string entityType,

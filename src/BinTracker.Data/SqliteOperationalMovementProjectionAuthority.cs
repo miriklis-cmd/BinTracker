@@ -122,7 +122,7 @@ public sealed class SqliteOperationalMovementProjectionAuthority(string connecti
         var schemaVersion = await ScalarInt64Async(connection, transaction,
             "SELECT Version FROM SchemaVersion WHERE Id=1;", cancellationToken);
         if (schemaVersion < SqliteLineageSchema17Migrator.TargetSchemaVersion ||
-            schemaVersion > SqliteSchema18Definition.TargetSchemaVersion)
+            schemaVersion > SqliteSchema19Definition.TargetSchemaVersion)
             throw Failure(OperationalMovementProjectionFailure.SchemaUnavailable,
                 "The corrected operational projection requires explicit schema 17 composition.");
 

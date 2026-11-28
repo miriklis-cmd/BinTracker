@@ -51,6 +51,8 @@ public sealed class MainForm : BinTrackerForm
     private readonly IImportRunHistoryService importRunHistory;
     private readonly IBalanceService balances;
     private readonly IDeveloperDatabaseToolsService developerDatabase;
+    private readonly ICommunicationService communications;
+    private readonly ICommunicationSettingsService communicationSettings;
 
     /// <summary>
     /// True when the user deliberately chose Logout rather than closing
@@ -89,7 +91,9 @@ public sealed class MainForm : BinTrackerForm
         IImportExecutionService importExecution,
         IImportRunHistoryService importRunHistory,
         IBalanceService balances,
-        IDeveloperDatabaseToolsService developerDatabase)
+        IDeveloperDatabaseToolsService developerDatabase,
+        ICommunicationService communications,
+        ICommunicationSettingsService communicationSettings)
     {
         this.session = session;
         this.clock = clock;
@@ -121,6 +125,8 @@ public sealed class MainForm : BinTrackerForm
         this.importRunHistory = importRunHistory;
         this.balances = balances;
         this.developerDatabase = developerDatabase;
+        this.communications = communications;
+        this.communicationSettings = communicationSettings;
 
         Text = $"BinTracker - {session.DisplayName}";
         StartPosition = FormStartPosition.CenterScreen;
@@ -199,6 +205,9 @@ public sealed class MainForm : BinTrackerForm
         side.Controls.Add(Nav("nav_single", "Single Entry", ShowSingleEntry));
         side.Controls.Add(Nav("nav_batch", "Batch Entry", ShowBatchEntry));
         side.Controls.Add(Nav("nav_containers", "Containers", ShowContainers));
+        // Custom Communications artwork is intentionally not substituted with a
+        // generic glyph. The text route remains usable until the approved asset arrives.
+        side.Controls.Add(Nav(null, "Communications", () => ShowCommunications()));
         side.Controls.Add(Nav("nav_customers", "Customers", ShowCustomers));
         side.Controls.Add(Nav("nav_dashboard", "Dashboard", ShowDashboard));
         var brand = new TableLayoutPanel
@@ -425,7 +434,7 @@ public sealed class MainForm : BinTrackerForm
     /// <summary>
     /// Creates an embedded-icon navigation row and highlights the active page.
     /// </summary>
-    private Control Nav(string iconName, string text, Action action)
+    private Control Nav(string? iconName, string text, Action action)
     {
         var normal = Color.FromArgb(29, 39, 54);
         var selected = Color.FromArgb(40, 78, 128);
@@ -440,15 +449,13 @@ public sealed class MainForm : BinTrackerForm
             Padding = Padding.Empty
         };
 
-        var icon = new PictureBox
+        var captionPadding = new Padding(4, 0, 0, 0);
+        PictureBox? icon = iconName is null ? null : new PictureBox
         {
-            Image = IconAssets.Get(iconName),
-            SizeMode = PictureBoxSizeMode.CenterImage,
-            Dock = DockStyle.Left,
-            Width = 42,
-            Cursor = Cursors.Hand,
-            BackColor = Color.Transparent
+            Image = IconAssets.Get(iconName), SizeMode = PictureBoxSizeMode.CenterImage,
+            Dock = DockStyle.Left, Width = 42, Cursor = Cursors.Hand, BackColor = Color.Transparent
         };
+        if (icon is null) captionPadding = new Padding(46, 0, 0, 0);
 
         var caption = new Button
         {
@@ -458,7 +465,7 @@ public sealed class MainForm : BinTrackerForm
             BackColor = normal,
             ForeColor = Color.White,
             TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(4, 0, 0, 0),
+            Padding = captionPadding,
             Cursor = Cursors.Hand,
             AutoEllipsis = true,
             Margin = Padding.Empty
@@ -495,16 +502,16 @@ public sealed class MainForm : BinTrackerForm
             selectedNav = row;
             row.BackColor = selected;
             caption.BackColor = selected;
-            icon.BackColor = Color.Transparent;
+            if (icon is not null) icon.BackColor = Color.Transparent;
             action();
         }
 
         caption.Click += (_, _) => Activate();
-        icon.Click += (_, _) => Activate();
+        if (icon is not null) icon.Click += (_, _) => Activate();
         row.Click += (_, _) => Activate();
 
         row.Controls.Add(caption);
-        row.Controls.Add(icon);
+        if (icon is not null) row.Controls.Add(icon);
         navByPage[text] = row;
         return row;
     }
@@ -738,8 +745,17 @@ public sealed class MainForm : BinTrackerForm
     {
         SetPage("Customers");
         content.AutoScroll = false;
-        activeCustomersView = new CustomersView(customers, session, statementReports, clock);
+        activeCustomersView = new CustomersView(customers, session, statementReports, clock,
+            communicationSettings, communications,
+            customerId => ShowCommunications(customerId, showHistory: true));
         content.Controls.Add(activeCustomersView);
+    }
+
+    private void ShowCommunications(int? customerId = null, bool showHistory = false)
+    {
+        SetPage("Communications", "Durable planning and review; provider sending is unavailable.");
+        content.AutoScroll = false;
+        content.Controls.Add(new CommunicationsView(communications, clock, customerId, showHistory));
     }
 
     private void ShowContainers()
@@ -993,7 +1009,7 @@ public sealed class MainForm : BinTrackerForm
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 4,
             Margin = new Padding(0),
             Padding = new Padding(0)
         };
@@ -1004,10 +1020,11 @@ public sealed class MainForm : BinTrackerForm
         page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         page.Controls.Add(BuildProfileSettingsSection(), 0, 0);
-        page.Controls.Add(BuildAdministrationSettingsSection(), 0, 1);
+        page.Controls.Add(BuildCommunicationsSettingsSection(), 0, 1);
+        page.Controls.Add(BuildAdministrationSettingsSection(), 0, 2);
 
         if (session.Role == UserRole.Administrator)
-            page.Controls.Add(BuildDeveloperSettingsSection(), 0, 2);
+            page.Controls.Add(BuildDeveloperSettingsSection(), 0, 3);
 
         content.Controls.Add(page);
     }
@@ -1195,6 +1212,42 @@ public sealed class MainForm : BinTrackerForm
         section.Controls.Add(actions, 0, actionRow);
         section.SetColumnSpan(actions, 2);
 
+        return WrapSettingsSection(section);
+    }
+
+    private Panel BuildCommunicationsSettingsSection()
+    {
+        var section = SettingsSection("Communications");
+        var description = new Label
+        {
+            Text = "General, Email, SMS, Schedule and per-Operator permission settings for planning/review. Provider sign-in and sending are unavailable.",
+            AutoSize = true, ForeColor = Color.FromArgb(80, 90, 105), MaximumSize = new Size(900, 0),
+            Margin = new Padding(0, 0, 0, 14)
+        };
+        var descriptionRow = section.RowCount++;
+        section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        section.Controls.Add(description, 0, descriptionRow);
+        section.SetColumnSpan(description, 2);
+        if (session.Role == UserRole.Administrator)
+        {
+            var button = new Button { Text = "Communications Settings", AutoSize = false, Size = new Size(220, 44) };
+            button.Click += (_, _) =>
+            {
+                using var form = new CommunicationSettingsForm(communicationSettings);
+                form.ShowDialog(this);
+            };
+            var row = section.RowCount++;
+            section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            section.Controls.Add(button, 0, row);
+            section.SetColumnSpan(button, 2);
+        }
+        else
+        {
+            var label = new Label { Text = "Administrator access is required to change Communications settings.", AutoSize = true, ForeColor = Color.Firebrick };
+            var row = section.RowCount++;
+            section.Controls.Add(label, 0, row);
+            section.SetColumnSpan(label, 2);
+        }
         return WrapSettingsSection(section);
     }
 

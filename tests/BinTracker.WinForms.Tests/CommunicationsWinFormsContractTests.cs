@@ -1,0 +1,279 @@
+using System.Reflection;
+using BinTracker.Core;
+using BinTracker.Services;
+using BinTracker.WinForms;
+using Xunit;
+
+namespace BinTracker.WinForms.Tests;
+
+public sealed class CommunicationsWinFormsContractTests
+{
+    [Fact]
+    public void Communications_view_keeps_compact_no_send_navigation_and_channel_contract()
+    {
+        RunSta(() =>
+        {
+            using var view = (Control)CreateInternal("BinTracker.WinForms.CommunicationsView",
+                new EmptyCommunicationService(), new FixedClock(), null, false);
+            view.Size = new Size(1120, 640); // 1920x1080 at the normal 150% working-area floor.
+            view.PerformLayout();
+            var tabs = Descendants(view).OfType<TabControl>().Single();
+            Assert.Equal(["Reminder Runs", "History", "Needs Attention"],
+                tabs.TabPages.Cast<TabPage>().Select(x => x.Text));
+            var labels = Descendants(view).OfType<Label>().Select(x => x.Text).ToArray();
+            Assert.Contains(labels, x => x.Contains("sending is unavailable", StringComparison.OrdinalIgnoreCase));
+            var buttons = Descendants(view).OfType<Button>().Select(x => x.Text).ToArray();
+            Assert.Contains("Approve Email", buttons);
+            Assert.Contains("Approve SMS", buttons);
+            Assert.Contains("Preview", buttons);
+            Assert.Contains("Cancel Run", buttons);
+            Assert.False(Assert.IsAssignableFrom<ScrollableControl>(view).AutoScroll);
+            var reviewGrids = Descendants(view).OfType<DataGridView>()
+                .Where(x => x.Columns.Contains("PreparedUtc")).ToArray();
+            Assert.Equal(2, reviewGrids.Length);
+            Assert.All(reviewGrids, grid =>
+            {
+                Assert.Equal(typeof(DateTime), grid.Columns["PreparedUtc"].ValueType);
+                Assert.Equal(typeof(CommunicationRecordState), grid.Columns["RecordState"].ValueType);
+                Assert.Equal(DataGridViewColumnSortMode.Automatic, grid.Columns["Customer"].SortMode);
+                Assert.Equal(DataGridViewSelectionMode.FullRowSelect, grid.SelectionMode);
+                Assert.False(grid.MultiSelect);
+            });
+
+            view.Size = new Size(1600, 900);
+            view.PerformLayout();
+            Assert.Equal(DockStyle.Fill, view.Dock);
+        });
+    }
+
+    [Fact]
+    public void History_and_attention_keep_typed_sorting_stable_selection_and_exact_preview_identity()
+    {
+        RunSta(() =>
+        {
+            var service = new ReviewCommunicationService();
+            using var view = (Control)CreateInternal("BinTracker.WinForms.CommunicationsView",
+                service, new FixedClock(), null, true);
+            view.Size = new Size(1120, 640);
+            view.CreateControl();
+            view.PerformLayout();
+
+            var tabs = Descendants(view).OfType<TabControl>().Single();
+            Assert.Equal(1, tabs.SelectedIndex);
+            var history = Descendants(tabs.TabPages[1]).OfType<DataGridView>().Single();
+            var attention = Descendants(tabs.TabPages[2]).OfType<DataGridView>().Single();
+            Assert.Equal(2, history.Rows.Count);
+            Assert.Single(attention.Rows.Cast<DataGridViewRow>());
+            Assert.Equal("AAA — Alpha", history.Rows[0].Cells["Customer"].Value);
+            Assert.Contains(service.Alpha, service.PreviewIdentities);
+
+            history.ClearSelection();
+            history.Rows[1].Selected = true;
+            history.CurrentCell = history.Rows[1].Cells["PreparedUtc"];
+            Application.DoEvents();
+            Assert.Equal(service.Zulu, service.LastPreviewIdentity);
+            history.Sort(history.Columns["Customer"], System.ComponentModel.ListSortDirection.Descending);
+            Assert.Equal(service.Zulu,
+                Assert.IsType<CommunicationHistoryRecord>(history.SelectedRows[0].Tag).Identity);
+
+            var detailBodies = Descendants(tabs.TabPages[1]).OfType<TextBox>()
+                .Where(x => x.Multiline && x.ReadOnly).ToArray();
+            Assert.Contains(detailBodies, x => x.Text.Contains("PERSISTED-ZULU", StringComparison.Ordinal));
+            Assert.Equal("Provider not configured (PROVIDER_SUPPRESSED)",
+                attention.Rows[0].Cells["Reason"].Value);
+
+            service.IncludeZulu = false;
+            var reload = view.GetType().GetMethod("ReloadReviewListsAsync",
+                BindingFlags.Instance | BindingFlags.NonPublic)!;
+            Assert.IsAssignableFrom<Task>(reload.Invoke(view, null)).GetAwaiter().GetResult();
+            Assert.Empty(history.SelectedRows.Cast<DataGridViewRow>());
+            Assert.All(detailBodies, x => Assert.True(string.IsNullOrEmpty(x.Text)));
+        });
+    }
+
+    [Fact]
+    public void History_sort_fallback_orders_otherwise_identical_compound_identities_by_run_revision()
+    {
+        RunSta(() =>
+        {
+            var service = new ReviewCommunicationService(includeHistoricalRevision: true);
+            using var view = (Control)CreateInternal("BinTracker.WinForms.CommunicationsView",
+                service, new FixedClock(), null, true);
+            view.CreateControl();
+            var tabs = Descendants(view).OfType<TabControl>().Single();
+            var history = Descendants(tabs.TabPages[1]).OfType<DataGridView>().Single();
+
+            history.Sort(history.Columns["Customer"], System.ComponentModel.ListSortDirection.Ascending);
+            Assert.Equal(new long[] { 1, 2 }, HistoricalAlphaRevisions(history, service.Alpha.MessageId));
+
+            history.Sort(history.Columns["Customer"], System.ComponentModel.ListSortDirection.Descending);
+            Assert.Equal(new long[] { 2, 1 }, HistoricalAlphaRevisions(history, service.Alpha.MessageId));
+        });
+    }
+
+    [Fact]
+    public void Communications_settings_exposes_five_shallow_pages_and_independent_operator_permissions()
+    {
+        RunSta(() =>
+        {
+            using var form = (Form)CreateInternal("BinTracker.WinForms.CommunicationSettingsForm",
+                new EmptyCommunicationSettingsService());
+            var tabs = Descendants(form).OfType<TabControl>().Single();
+            Assert.Equal(["General", "Email", "SMS", "Schedule", "Permissions"],
+                tabs.TabPages.Cast<TabPage>().Select(x => x.Text));
+            Assert.True(form.MinimumSize.Width <= 1280);
+            Assert.True(form.MinimumSize.Height <= 720);
+
+            using var editor = (Form)CreateInternal("BinTracker.WinForms.PermissionEditorForm",
+                "operator", true, false);
+            var checks = Descendants(editor).OfType<CheckBox>().ToArray();
+            Assert.Equal(2, checks.Length);
+            Assert.True(checks.Single(x => x.Text.Contains("manual", StringComparison.OrdinalIgnoreCase)).Checked);
+            Assert.False(checks.Single(x => x.Text.Contains("scheduled", StringComparison.OrdinalIgnoreCase)).Checked);
+        });
+    }
+
+    private static object CreateInternal(string name, params object?[] arguments)
+    {
+        var type = typeof(CustomersView).Assembly.GetType(name, throwOnError: true)!;
+        return Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null, args: arguments, culture: null)!;
+    }
+
+    private static IEnumerable<Control> Descendants(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            yield return child;
+            foreach (var nested in Descendants(child)) yield return nested;
+        }
+    }
+
+    private static long[] HistoricalAlphaRevisions(DataGridView grid, Guid messageId) =>
+        grid.Rows.Cast<DataGridViewRow>()
+            .Select(x => Assert.IsType<CommunicationHistoryRecord>(x.Tag))
+            .Where(x => x.Identity.MessageId == messageId)
+            .Select(x => x.Identity.RunRevision)
+            .ToArray();
+
+    private static void RunSta(Action action)
+    {
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try { action(); }
+            catch (Exception exception) { error = exception; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (error is not null) throw new TargetInvocationException(error);
+    }
+
+    private sealed class FixedClock : IBusinessClock
+    {
+        public DateTime UtcNow => new(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc);
+        public DateTime LocalNow => UtcNow;
+        public DateOnly Today => DateOnly.FromDateTime(UtcNow);
+        public string TimeZoneId => "UTC";
+    }
+
+    private sealed class EmptyCommunicationService : ICommunicationService
+    {
+        public Task<IReadOnlyList<CommunicationRunSummary>> GetRunsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<CommunicationRunSummary>>([]);
+        public Task<CommunicationRunDetail> GetRunAsync(Guid runId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<CommunicationHistoryRecord>> GetHistoryAsync(int? customerId = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<CommunicationHistoryRecord>>([]);
+        public Task<IReadOnlyList<CommunicationHistoryRecord>> GetNeedsAttentionAsync(int? customerId = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<CommunicationHistoryRecord>>([]);
+        public Task<CommunicationPreview> GetPreviewAsync(CommunicationRecordIdentity identity, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CommunicationCommandResult> PrepareAsync(PrepareCommunicationRunRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CommunicationCommandResult> RefreshAsync(RefreshCommunicationRunRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CommunicationCommandResult> ApproveAsync(ApproveCommunicationRunRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CommunicationCommandResult> CancelAsync(CancelCommunicationRunRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class ReviewCommunicationService : ICommunicationService
+    {
+        private readonly Guid runId = Guid.Parse("10000000-0000-0000-0000-000000000001");
+        private readonly bool includeHistoricalRevision;
+        public CommunicationRecordIdentity Alpha { get; }
+        public CommunicationRecordIdentity AlphaPrevious { get; }
+        public CommunicationRecordIdentity Zulu { get; }
+        public CommunicationRecordIdentity? LastPreviewIdentity { get; private set; }
+        public List<CommunicationRecordIdentity> PreviewIdentities { get; } = [];
+        public bool IncludeZulu { get; set; } = true;
+
+        public ReviewCommunicationService(bool includeHistoricalRevision = false)
+        {
+            this.includeHistoricalRevision = includeHistoricalRevision;
+            Alpha = new(runId, 2, Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"));
+            AlphaPrevious = new(runId, 1, Alpha.MessageId);
+            Zulu = new(runId, 2, Guid.Parse("00000000-0000-0000-0000-000000000001"));
+        }
+
+        private IReadOnlyList<CommunicationHistoryRecord> History
+        {
+            get
+            {
+                var records = new List<CommunicationHistoryRecord>
+                {
+                    Record(Alpha, "AAA", "Alpha", CommunicationChannel.Email,
+                        CommunicationRecordState.ReviewRequired, CommunicationEligibilityState.Eligible, null)
+                };
+                if (includeHistoricalRevision)
+                    records.Add(Record(AlphaPrevious, "AAA", "Alpha", CommunicationChannel.Email,
+                        CommunicationRecordState.ReviewRequired, CommunicationEligibilityState.Eligible, null));
+                if (IncludeZulu)
+                    records.Add(Record(Zulu, "ZZZ", "Zulu", CommunicationChannel.Sms,
+                        CommunicationRecordState.Blocked, CommunicationEligibilityState.Blocked, "PROVIDER_SUPPRESSED"));
+                return records;
+            }
+        }
+
+        public Task<IReadOnlyList<CommunicationRunSummary>> GetRunsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<CommunicationRunSummary>>([]);
+        public Task<CommunicationRunDetail> GetRunAsync(Guid runId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyList<CommunicationHistoryRecord>> GetHistoryAsync(int? customerId = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(History);
+        public Task<IReadOnlyList<CommunicationHistoryRecord>> GetNeedsAttentionAsync(int? customerId = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<CommunicationHistoryRecord>>(History
+                .Where(x => x.Eligibility is CommunicationEligibilityState.Blocked or CommunicationEligibilityState.Held)
+                .ToArray());
+        public Task<CommunicationPreview> GetPreviewAsync(CommunicationRecordIdentity identity, CancellationToken cancellationToken = default)
+        {
+            LastPreviewIdentity = identity;
+            PreviewIdentities.Add(identity);
+            var record = Assert.Single(History, x => x.Identity == identity);
+            return Task.FromResult(new CommunicationPreview(
+                identity.RunId, identity.MessageId, identity.RunRevision, record.RunKind, record.RunState,
+                record.BusinessDate, record.PreparedUtc, record.CustomerId, record.CustomerCode,
+                record.CustomerName, record.Channel, record.Eligibility, record.ReasonCode,
+                record.Destination, "Persisted subject", $"PERSISTED-{record.CustomerName.ToUpperInvariant()}",
+                "draft-v1", 1, new string('A', 64), []));
+        }
+        public Task<CommunicationCommandResult> PrepareAsync(PrepareCommunicationRunRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CommunicationCommandResult> RefreshAsync(RefreshCommunicationRunRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CommunicationCommandResult> ApproveAsync(ApproveCommunicationRunRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CommunicationCommandResult> CancelAsync(CancelCommunicationRunRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        private CommunicationHistoryRecord Record(
+            CommunicationRecordIdentity identity, string code, string name, CommunicationChannel channel,
+            CommunicationRecordState state, CommunicationEligibilityState eligibility, string? reason) =>
+            new(identity, CommunicationRunKind.Manual, CommunicationRunState.ReviewRequired,
+                new DateOnly(2026, 11, 20), new DateTime(2026, 11, 20, 3, 0, 0, DateTimeKind.Utc),
+                code == "AAA" ? 1 : 2, code, name, channel, state, eligibility, reason,
+                channel == CommunicationChannel.Email ? "alpha@example.test" : "0400000000");
+    }
+
+    private sealed class EmptyCommunicationSettingsService : ICommunicationSettingsService
+    {
+        public Task<CommunicationSettingsModel> GetAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<CommunicationPermissionModel>> GetPermissionsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CommunicationSettingsModel> SaveAsync(SaveCommunicationSettingsRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CommunicationPermissionModel> SavePermissionAsync(SaveCommunicationPermissionRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<NewCustomerCommunicationDefaults> GetNewCustomerDefaultsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+}

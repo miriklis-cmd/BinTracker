@@ -137,6 +137,7 @@ internal static class SqliteSchema18Definition
         {
             var table = entity.GetTableName();
             if (table is null) continue;
+            if (table.StartsWith("Communication", StringComparison.Ordinal)) continue;
             var store = StoreObjectIdentifier.Table(table, entity.GetSchema());
             foreach (var property in entity.GetProperties().Where(x => x.ClrType == typeof(string)))
             {
@@ -203,11 +204,11 @@ internal sealed class SqliteSchema18Preflight
     }
 
     internal static async Task ValidateTargetAsync(SqliteConnection connection, SqliteTransaction transaction,
-        CancellationToken token)
+        CancellationToken token, int expectedSchemaVersion = SqliteSchema18Definition.TargetSchemaVersion)
     {
         var version = await ScalarInt64Async(connection, transaction,
             "SELECT Version FROM SchemaVersion WHERE Id=1;", token);
-        if (version != SqliteSchema18Definition.TargetSchemaVersion)
+        if (version != expectedSchemaVersion)
             throw new InvalidOperationException("SCHEMA18_TARGET_VERSION_INVALID");
 
         foreach (var table in SqliteSchema18Definition.ConstrainedTables())

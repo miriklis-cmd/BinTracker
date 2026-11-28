@@ -95,20 +95,20 @@ internal sealed class MovementHistoryReportPdfService(
                             columns.RelativeColumn(1.00f); // entered by
                         });
 
-                        Header(table, "Date");
-                        Header(table, "Movement ID");
-                        Header(table, "Code");
-                        Header(table, "Customer");
-                        Header(table, "Type");
-                        Header(table, "Container");
-                        Header(table, "Direction");
-                        Header(table, "Qty");
-                        Header(table, "Source");
-                        Header(table, "Reference");
-                        Header(table, "Status");
+                        ReportPdfTableCells.Header(table, "Date");
+                        ReportPdfTableCells.Header(table, "Movement ID");
+                        ReportPdfTableCells.Header(table, "Code");
+                        ReportPdfTableCells.Header(table, "Customer");
+                        ReportPdfTableCells.Header(table, "Type");
+                        ReportPdfTableCells.Header(table, "Container");
+                        ReportPdfTableCells.Header(table, "Direction");
+                        ReportPdfTableCells.Header(table, "Qty");
+                        ReportPdfTableCells.Header(table, "Source");
+                        ReportPdfTableCells.Header(table, "Reference");
+                        ReportPdfTableCells.Header(table, "Status");
                         if (includeNotes)
-                            Header(table, "Notes");
-                        Header(table, "Entered by");
+                            ReportPdfTableCells.Header(table, "Notes");
+                        ReportPdfTableCells.Header(table, "Entered by");
 
                         if (result.Rows.Count == 0)
                         {
@@ -122,25 +122,25 @@ internal sealed class MovementHistoryReportPdfService(
                         {
                             foreach (var row in result.Rows)
                             {
-                                Body(table, row.MovementDate.ToString("dd/MM/yyyy"));
-                                Body(table, row.MovementId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                                Body(table, row.CustomerCode);
-                                Body(table, row.CustomerName);
-                                Body(
+                                ReportPdfTableCells.Body(table, row.MovementDate.ToString("dd/MM/yyyy"));
+                                ReportPdfTableCells.Body(table, row.MovementId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                                ReportPdfTableCells.Body(table, row.CustomerCode);
+                                ReportPdfTableCells.Body(table, row.CustomerName);
+                                ReportPdfTableCells.Body(
                                     table,
                                     row.CustomerType ==
                                         BinTracker.Core.CustomerType.Account
                                             ? "Account"
                                             : "Cash / COD");
-                                Body(table, row.ContainerType);
-                                Body(table, row.DirectionText);
-                                Body(table, row.Quantity.ToString("N0"));
-                                Body(table, row.SourceText);
-                                Body(table, row.Reference);
-                                Body(table, ExportStatus(row));
+                                ReportPdfTableCells.Body(table, row.ContainerType);
+                                ReportPdfTableCells.Body(table, row.DirectionText);
+                                ReportPdfTableCells.Body(table, row.Quantity.ToString("N0"));
+                                ReportPdfTableCells.Body(table, row.SourceText);
+                                ReportPdfTableCells.Body(table, row.Reference);
+                                ReportPdfTableCells.Body(table, ExportStatus(row));
                                 if (includeNotes)
-                                    Body(table, row.Notes);
-                                Body(table, row.EnteredBy);
+                                    ReportPdfTableCells.Body(table, row.Notes);
+                                ReportPdfTableCells.Body(table, row.EnteredBy);
                             }
                         }
                     });
@@ -202,23 +202,4 @@ internal sealed class MovementHistoryReportPdfService(
 
         return row.Status;
     }
-
-    private static void Header(
-        TableDescriptor table,
-        string text) =>
-        table.Cell()
-            .Background(Colors.Grey.Lighten2)
-            .Padding(4)
-            .Text(text)
-            .SemiBold();
-
-    private static void Body(
-        TableDescriptor table,
-        string text) =>
-        table.Cell()
-            .BorderBottom(0.5f)
-            .BorderColor(Colors.Grey.Lighten2)
-            .PaddingVertical(2.2f)
-            .PaddingHorizontal(3)
-            .Text(text);
 }

@@ -8,7 +8,8 @@ public sealed record AuthorizedUser(
     int UserId,
     string Username,
     string DisplayName,
-    UserRole Role);
+    UserRole Role,
+    long AuthorizationRevision = 1);
 
 /// <summary>
 /// Revalidates the current desktop account at a Services workflow boundary.
@@ -76,7 +77,8 @@ internal sealed class CurrentAccountAuthorization(
         }
 
         desktopSession.RefreshAuthorization(account);
-        return new(account.Id, account.Username, account.DisplayName, account.Role);
+        return new(account.Id, account.Username, account.DisplayName, account.Role,
+            account.AuthorizationRevision);
     }
 
     public async Task<AuthorizedUser> RequireAnyRoleAsync(
@@ -108,7 +110,8 @@ internal sealed class CurrentAccountAuthorization(
             context.UserId!.Value,
             context.Username,
             context.DisplayName,
-            context.Role);
+            context.Role,
+            context.AuthorizationRevision);
     }
 }
 

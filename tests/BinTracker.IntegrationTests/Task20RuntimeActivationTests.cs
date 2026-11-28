@@ -15,14 +15,14 @@ public sealed class Task20RuntimeActivationTests
     {
         await using var f = await RuntimeFixture.CreateAsync();
 
-        Assert.Equal(18, DatabaseSetup.LatestSchemaVersion);
+        Assert.Equal(19, DatabaseSetup.LatestSchemaVersion);
         Assert.Equal(16, DatabaseSetup.LatestSchema16CompatibilityVersion);
-        Assert.Equal(18, SqliteSchemaMigrations.All[^1].Version);
+        Assert.Equal(19, SqliteSchemaMigrations.All[^1].Version);
         Assert.Equal(16, SqliteSchemaMigrations.Schema16Baseline[^1].Version);
 
         using var session = await DatabaseSetup.InitializeAsync(f.Services);
         Assert.True(session.IsReadyForActivatedHost);
-        Assert.Equal(18, await f.SchemaVersionAsync());
+        Assert.Equal(19, await f.SchemaVersionAsync());
 
         await using var scope = f.Services.CreateAsyncScope();
         Assert.IsType<SqliteInitialMovementLineageWriter>(
@@ -46,7 +46,7 @@ public sealed class Task20RuntimeActivationTests
 
         var session = await coordinator.StartAsync();
         Assert.Equal(StartupDatabaseState.Schema16ActivationRequired, session.InitialState);
-        Assert.Equal(18, await f.SchemaVersionAsync());
+        Assert.Equal(19, await f.SchemaVersionAsync());
         Assert.Throws<DatabaseUpgradeUnavailableException>(() =>
             new WindowsFileDatabaseUpgradeGate(f.LockDirectory,
                     new PendingDatabaseOperationConflictProbe(f.MarkerPath))
@@ -156,7 +156,7 @@ public sealed class Task20RuntimeActivationTests
     }
 
     [Fact]
-    public async Task Existing_schema18_revalidates_without_replaying_migration_or_backup()
+    public async Task Existing_schema19_revalidates_without_replaying_migration_or_backup()
     {
         await using var f = await RuntimeFixture.CreateAsync();
         using (var first = await DatabaseSetup.InitializeAsync(f.Services))
@@ -168,8 +168,8 @@ public sealed class Task20RuntimeActivationTests
 
         using var second = await DatabaseSetup.InitializeAsync(f.Services);
 
-        Assert.Equal(StartupDatabaseState.Schema18ValidationRequired, second.InitialState);
-        Assert.Equal(18, await f.SchemaVersionAsync());
+        Assert.Equal(StartupDatabaseState.Schema19ValidationRequired, second.InitialState);
+        Assert.Equal(19, await f.SchemaVersionAsync());
         Assert.Equal(roots, await f.ScalarAsync("SELECT COUNT(*) FROM LogicalMovementBatches"));
         Assert.Equal(backupFiles, Directory.GetFiles(
             f.BackupDirectory, "*", SearchOption.AllDirectories).Order().ToArray());
@@ -179,7 +179,7 @@ public sealed class Task20RuntimeActivationTests
     public async Task Future_schema_is_rejected_without_mutation_or_backup()
     {
         await using var f = await RuntimeFixture.CreateSchema16Async();
-        await f.SetSchemaVersionAsync(19);
+        await f.SetSchemaVersionAsync(20);
 
         var error = await Assert.ThrowsAsync<StartupDatabaseException>(() =>
             DatabaseSetup.InitializeAsync(f.Services));
@@ -187,7 +187,7 @@ public sealed class Task20RuntimeActivationTests
         Assert.Equal(StartupDatabaseFailure.UnsupportedSchema, error.Failure);
         Assert.Equal(StartupDatabaseState.UnsupportedFutureSchema, error.PersistedState.State);
         Assert.False(error.SchemaMutationAttempted);
-        Assert.Equal(19, await f.SchemaVersionAsync());
+        Assert.Equal(20, await f.SchemaVersionAsync());
         Assert.False(Directory.Exists(f.BackupDirectory));
     }
 
@@ -217,12 +217,53 @@ public sealed class Task20RuntimeActivationTests
 
         using var session = await f.Services.GetRequiredService<IStartupDatabaseCoordinator>().StartAsync();
 
-        Assert.Equal(18, await f.SchemaVersionAsync());
+        Assert.Equal(19, await f.SchemaVersionAsync());
         Assert.False(File.Exists(f.MarkerPath));
         if (staged is not null) Assert.False(File.Exists(staged));
         Assert.Equal(operationType == PendingDatabaseOperationType.Load ? 1 : 0,
             await f.ScalarAsync("SELECT COUNT(*) FROM Customers WHERE CustomerCode='LOADED'"));
         Assert.Equal(0, await f.ScalarAsync("SELECT COUNT(*) FROM Customers WHERE CustomerCode='NORMAL'"));
+    }
+
+    [Fact]
+    public async Task Loaded_schema19_with_weakened_communications_structure_is_rejected_before_publication()
+    {
+        await using var f = await RuntimeFixture.CreateAsync();
+        using (await DatabaseSetup.InitializeAsync(f.Services))
+            await f.SeedOperationalDataAsync();
+        var originalIdentity = WindowsFileIdentity.Get(f.DatabasePath);
+
+        var source = Path.Combine(f.Root, "source", "source.db");
+        await RuntimeFixture.CreateSchema16DatabaseAsync(source, "LOADED");
+        using (await new SqliteStartupDatabaseCoordinator(
+            source,
+            Path.Combine(f.Root, "source-backups"),
+            Path.Combine(f.Root, "source-locks"),
+            Path.Combine(f.Root, "source-control", "pending.json")).StartAsync()) { }
+        await RuntimeFixture.ExecuteAsync(source, """
+            DROP INDEX IX_CommunicationAttempts_MessageId_AttemptNumber;
+            CREATE INDEX IX_CommunicationAttempts_MessageId_AttemptNumber
+                ON CommunicationAttempts (MessageId, AttemptNumber);
+            """);
+
+        var staged = Path.Combine(Path.GetDirectoryName(f.MarkerPath)!, "pending-database-load.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(staged)!);
+        File.Copy(source, staged);
+        Directory.CreateDirectory(Path.GetDirectoryName(f.MarkerPath)!);
+        File.WriteAllText(f.MarkerPath, JsonSerializer.Serialize(new PendingDatabaseOperation(
+            PendingDatabaseOperationType.Load, f.DatabasePath, staged, null, DateTime.UtcNow)));
+
+        var failure = await Assert.ThrowsAsync<StartupDatabaseException>(() => f.Coordinator().StartAsync());
+
+        Assert.Equal(StartupDatabaseFailure.StructuralCapabilityMissing, failure.Failure);
+        Assert.Equal(StartupDatabasePhase.Replacement, failure.Phase);
+        Assert.False(failure.DatabaseReplacementPublished);
+        Assert.Equal(originalIdentity, WindowsFileIdentity.Get(f.DatabasePath));
+        Assert.Equal(1, await f.ScalarAsync(
+            "SELECT COUNT(*) FROM Customers WHERE CustomerCode='NORMAL'"));
+        Assert.True(File.Exists(staged));
+        Assert.Equal(PendingDatabaseOperationState.ExecutionRequired,
+            ReadPendingOperation(f.MarkerPath).State);
     }
 
     [Fact]
@@ -241,7 +282,7 @@ public sealed class Task20RuntimeActivationTests
 
         Assert.True(failure.DatabaseReplacementPublished);
         Assert.Equal(StartupDatabasePhase.PendingOperationCleanup, failure.Phase);
-        Assert.Equal(18, await f.SchemaVersionAsync());
+        Assert.Equal(19, await f.SchemaVersionAsync());
         var publishedIdentity = WindowsFileIdentity.Get(f.DatabasePath);
         var marker = ReadPendingOperation(f.MarkerPath);
         Assert.Equal(PendingDatabaseOperationState.PublicationReadyForCleanup, marker.State);
@@ -269,7 +310,7 @@ public sealed class Task20RuntimeActivationTests
 
         Assert.True(failure.DatabaseReplacementPublished);
         Assert.Equal(StartupDatabasePhase.PendingOperationCleanup, failure.Phase);
-        Assert.Equal(18, await f.SchemaVersionAsync());
+        Assert.Equal(19, await f.SchemaVersionAsync());
         var publishedIdentity = WindowsFileIdentity.Get(f.DatabasePath);
         var marker = ReadPendingOperation(f.MarkerPath);
         Assert.Equal(PendingDatabaseOperationState.PublicationReadyForCleanup, marker.State);
@@ -327,7 +368,7 @@ public sealed class Task20RuntimeActivationTests
 
         Assert.True(publicationReadyPersistAttempted);
         Assert.True(failure.DatabaseReplacementPublished);
-        Assert.Equal(18, await f.SchemaVersionAsync());
+        Assert.Equal(19, await f.SchemaVersionAsync());
         var publishedIdentity = WindowsFileIdentity.Get(f.DatabasePath);
         Assert.Equal(PendingDatabaseOperationState.ExecutionInProgress,
             ReadPendingOperation(f.MarkerPath).State);
@@ -592,7 +633,7 @@ public sealed class Task20RuntimeActivationTests
 
         Assert.True(session.IsReadyForActivatedHost);
         Assert.False(File.Exists(f.MarkerPath));
-        Assert.Equal(18, await f.SchemaVersionAsync());
+        Assert.Equal(19, await f.SchemaVersionAsync());
         Assert.Equal(0, await f.ScalarAsync(
             "SELECT COUNT(*) FROM Customers WHERE CustomerCode='NORMAL'"));
     }
@@ -679,6 +720,16 @@ public sealed class Task20RuntimeActivationTests
                 db.Customers.Add(new Customer { CustomerCode = customerCode, Name = customerCode });
                 await db.SaveChangesAsync();
             }
+        }
+
+        internal static async Task ExecuteAsync(string path, string sql)
+        {
+            await using var connection = SqliteUtf16Length.CreateConnection(
+                $"Data Source={path};Pooling=False");
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync();
         }
 
         internal async Task<(int CustomerId, int ContainerTypeId)> SeedOperationalDataAsync()

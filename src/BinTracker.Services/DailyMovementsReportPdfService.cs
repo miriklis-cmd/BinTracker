@@ -86,19 +86,19 @@ internal sealed class DailyMovementsReportPdfService(
                             columns.RelativeColumn(1.10f); // entered
                         });
 
-                        Header(table, "Code");
-                        Header(table, "Customer");
-                        Header(table, "Type");
-                        Header(table, "Container");
-                        Header(table, "Direction");
-                        Header(table, "Qty");
-                        Header(table, "Source");
-                        Header(table, "Reference");
+                        ReportPdfTableCells.Header(table, "Code");
+                        ReportPdfTableCells.Header(table, "Customer");
+                        ReportPdfTableCells.Header(table, "Type");
+                        ReportPdfTableCells.Header(table, "Container");
+                        ReportPdfTableCells.Header(table, "Direction");
+                        ReportPdfTableCells.Header(table, "Qty");
+                        ReportPdfTableCells.Header(table, "Source");
+                        ReportPdfTableCells.Header(table, "Reference");
 
                         if (includeNotes)
-                            Header(table, "Notes");
+                            ReportPdfTableCells.Header(table, "Notes");
 
-                        Header(table, "Entered by");
+                        ReportPdfTableCells.Header(table, "Entered by");
 
                         if (result.Rows.Count == 0)
                         {
@@ -112,24 +112,24 @@ internal sealed class DailyMovementsReportPdfService(
                         {
                             foreach (var row in result.Rows)
                             {
-                                Body(table, row.CustomerCode);
-                                Body(table, row.CustomerName);
-                                Body(
+                                ReportPdfTableCells.Body(table, row.CustomerCode);
+                                ReportPdfTableCells.Body(table, row.CustomerName);
+                                ReportPdfTableCells.Body(
                                     table,
                                     row.CustomerType ==
                                         BinTracker.Core.CustomerType.Account
                                             ? "Account"
                                             : "Cash / COD");
-                                Body(table, row.ContainerType);
-                                Body(table, row.DirectionText);
-                                Body(table, row.Quantity.ToString("N0"));
-                                Body(table, row.SourceText);
-                                Body(table, row.Reference);
+                                ReportPdfTableCells.Body(table, row.ContainerType);
+                                ReportPdfTableCells.Body(table, row.DirectionText);
+                                ReportPdfTableCells.Body(table, row.Quantity.ToString("N0"));
+                                ReportPdfTableCells.Body(table, row.SourceText);
+                                ReportPdfTableCells.Body(table, row.Reference);
 
                                 if (includeNotes)
-                                    Body(table, row.Notes);
+                                    ReportPdfTableCells.Body(table, row.Notes);
 
-                                Body(table, row.EnteredBy);
+                                ReportPdfTableCells.Body(table, row.EnteredBy);
                             }
                         }
                     });
@@ -165,23 +165,4 @@ internal sealed class DailyMovementsReportPdfService(
 
         return output.ToArray();
     }
-
-    private static void Header(
-        TableDescriptor table,
-        string text) =>
-        table.Cell()
-            .Background(Colors.Grey.Lighten2)
-            .Padding(4)
-            .Text(text)
-            .SemiBold();
-
-    private static void Body(
-        TableDescriptor table,
-        string text) =>
-        table.Cell()
-            .BorderBottom(0.5f)
-            .BorderColor(Colors.Grey.Lighten2)
-            .PaddingVertical(2.2f)
-            .PaddingHorizontal(3)
-            .Text(text);
 }

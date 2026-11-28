@@ -1,6 +1,6 @@
 # Versioning
 
-BinTracker currently uses semantic pre-release version `0.5.0-alpha.21`.
+BinTracker currently uses semantic pre-release version `0.5.0-alpha.25`.
 
 ## Single source of truth
 
@@ -9,7 +9,7 @@ The release version is defined in the repository root:
 `Directory.Build.props`
 
 ```xml
-<Version>0.5.0-alpha.21</Version>
+<Version>0.5.0-alpha.25</Version>
 ```
 
 The same value is used by:
@@ -114,6 +114,18 @@ Hard rule: **maximum two numeric components after `alpha`** for the new scheme.
 
 `0.5.0-alpha.21` is the accepted Security Hardening Batch H application milestone. It closes BT-SH-047/048/049/050 through exact SDK pinning, committed dependency locks, fail-closed online advisory scanning, SDK security-category analyzers and verified external package SHA-256 manifests. Checksums prove artifact integrity only; publisher signing requires a real certificate/external release decision. Independent review passed and accepted application commit `94c43d7138ba0e52566575ffb303518fd5530c86` passed the exact-candidate canonical BAT with 1024/1024 tests, zero failed/skipped and zero warnings/errors. The later documentation-only bookkeeping commit exposed audit/governance defects; FIX8 corrected those tools and is committed/pushed at `980b30ad` without changing application or package identity. Its separate BAT evidence must not be inferred from the application BAT. Later candidate-defining changes require their own review and exact-candidate BAT.
 
+`0.5.0-alpha.22` is the next feature/development increment for the unfinished BT-COMM-006-P4 Communications planning/review workstream. Its bounded slice adds operational persisted-revision History and actionable Needs Attention detail, exact compound-identity historical preview, typed sorting and stable selection without creating provider attempts or delivery outcomes. Alpha.21 and all earlier Communications BAT artifacts remain immutable historical evidence; alpha.22 requires independent review, the exact-candidate canonical BAT and manual Windows/DPI acceptance before acceptance.
+
+`0.5.0-alpha.23` is the feature/development increment for the same unfinished BT-COMM-006-P4 workstream. Its bounded slice implements only the saved-data Customer one-off planning/review UI: governed unsaved-edit resolution, exact persisted preview and positive per-type display, exact revision-bound confirmation, stale-review handling and no-dispatch behavior. Alpha.22 and all earlier BAT artifacts remain immutable historical evidence; alpha.23 remained unaccepted and is preserved as historical candidate evidence.
+
+`0.5.0-alpha.23.1` is the corrective successor after independent review demonstrated three alpha.23 defects: cancellation advanced a run without a corresponding persisted plan revision, Save-before-one-off left the editor on a stale customer revision, and Discard-before-one-off retained edited fields. It preserves exact historical content, optimistic concurrency and authorization while P4 remains unfinished/unaccepted. Alpha.23.1 requires independent review, the exact-candidate canonical BAT and manual Windows/DPI acceptance before acceptance.
+
+`0.5.0-alpha.23.2` is the corrective successor after review found alpha.23.1's authoritative reload could reselect source customer A while an outer dirty-navigation handler was moving to B, leaving internal/editor identity inconsistent. Navigation now resolves A without reselecting it and applies B only while B remains the current grid destination; same-customer one-off reload, cancellation persistence, Cancel/failed-Save behavior and stale-event rejection remain. Alpha.23 and alpha.23.1 are preserved as historical unaccepted evidence. Alpha.23.2 requires independent review, the exact-candidate canonical BAT and manual Windows/DPI acceptance before acceptance.
+
+`0.5.0-alpha.24` is the next development increment for the first bounded report simplification. It replaces four identical PDF header/body table-cell styling implementations with one internal helper pair while preserving report layout, columns, data, number formatting, caller-specific null handling and balance calculations. The independently reviewed 1,104-test alpha.23.2 BAT and manifest remain immutable historical evidence for the pre-documentation candidate only. Alpha.24 requires independent review, a fresh exact-candidate canonical BAT and representative rendered-output comparison; it does not close BT-RPT-010 or Communications P4.
+
+`0.5.0-alpha.25` is the next development increment for the unfinished BT-COMM-006-P4 workstream after the separate alpha.24 report-simplification candidate. It adds focused proof, without changing production behavior, that eligible inactive SMS planning persists the inactive template/content, unchanged content retains approval, and a saved customer-status change that selects different SMS template/content requires a fresh SMS approval while preserving the original revision and approval decisions. Email approval remains valid when its content is unchanged, and no attempt or delivery evidence is created. The supplied alpha.24 BAT log reports exit 0, successful audit/security checks, zero build warnings/errors and 1,104 passed with zero failed/skipped, but it contains no candidate manifest and does not independently verify an exact candidate or close BT-RPT-010. Alpha.25 requires independent review and a fresh exact-candidate canonical BAT; Communications P4 remains unfinished.
+
 Do not create forms such as:
 
 - `alpha.3.1.1`
@@ -122,9 +134,9 @@ Do not create forms such as:
 
 The existing `0.4.0-alpha.20.0.x` history is retained as historical truth and is **not renumbered retrospectively**. The clean rule begins at the next genuine milestone.
 
-## Bug-fix builds in the current legacy 0.4 series
+## Historical bug-fix rule for the legacy 0.4 series
 
-Until the next clean milestone starts, a direct bug-fix to an already-issued legacy candidate may use one additional `.1`, `.2`, etc. suffix solely to avoid rewriting history. This is transitional only and must not continue into the new milestone scheme.
+This transitional rule applied before the current 0.5 milestone. It does not govern new 0.5 builds. Before that clean milestone started, a direct bug-fix to an already-issued legacy candidate may use one additional `.1`, `.2`, etc. suffix solely to avoid rewriting history. This is transitional only and must not continue into the new milestone scheme.
 
 
 ## Package identity gate

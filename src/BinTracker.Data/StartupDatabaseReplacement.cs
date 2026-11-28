@@ -69,8 +69,13 @@ public sealed partial class SqliteStartupDatabaseCoordinator
                 }
                 // Validate the stable provider snapshot before selecting it. Live-source
                 // validation alone could race another allowed writer on that source.
-                if (stagedState.State == StartupDatabaseState.Schema18ValidationRequired)
+                if (stagedState.State == StartupDatabaseState.Schema19ValidationRequired)
                     await ValidateNativeAsync(stagedOwnership, null, token, stage);
+                else if (stagedState.State == StartupDatabaseState.Schema18ValidationRequired)
+                {
+                    await ValidateSchema18ForUpgradeAsync(stagedOwnership, token, stage);
+                    await new SqliteSchema19Preflight().InspectAsync(stage, token);
+                }
                 else if (stagedState.State == StartupDatabaseState.Schema17UpgradeRequired)
                 {
                     await ValidateSchema17ForUpgradeAsync(stagedOwnership, token, stage);

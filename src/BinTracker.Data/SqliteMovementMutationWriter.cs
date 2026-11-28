@@ -286,7 +286,7 @@ internal sealed class SqliteMovementMutationWriter(
                 "SELECT Version FROM SchemaVersion WHERE Id=1;");
             var schemaVersion = Convert.ToInt32(await version.ExecuteScalarAsync(cancellationToken));
             if (schemaVersion < SqliteLineageSchema17Migrator.TargetSchemaVersion ||
-                schemaVersion > SqliteSchema18Definition.TargetSchemaVersion)
+                schemaVersion > SqliteSchema19Definition.TargetSchemaVersion)
                 throw new InvalidOperationException(SchemaRequired);
             await SqliteLineageSchema17Migrator.ValidateStructuralAndCurrentHealthAsync(
                 connection, transaction, "MOVEMENT_MUTATION_SCHEMA17_TABLE_MISSING",

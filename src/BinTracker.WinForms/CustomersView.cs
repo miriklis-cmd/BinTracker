@@ -9,6 +9,12 @@ public sealed class CustomersView : UserControl
     private readonly UserSession session;
     private readonly ICustomerStatementReportService statementReports;
     private readonly IBusinessClock clock;
+    private readonly ICommunicationSettingsService? communicationSettings;
+    private readonly ICommunicationService? communications;
+    private readonly Action<int>? openCommunicationHistory;
+    private readonly Func<IWin32Window?, string, string, UnsavedChangesChoice> askUnsavedChanges;
+    private readonly Action<IWin32Window?, string, string> showCustomerWarning;
+    private readonly IOneOffReminderInteraction oneOffInteraction;
     private readonly TextBox search = new();
     private readonly CheckBox includeInactive = new();
     private readonly DataGridView customerGrid = Grid();
@@ -34,6 +40,7 @@ public sealed class CustomersView : UserControl
     private readonly Button deactivate = new() { Text="Deactivate", AutoSize=true, MinimumSize=new Size(120, 42) };
     private readonly Button addNew = new() { Text="+ New Customer", AutoSize=true, MinimumSize=new Size(145, 42) };
     private readonly Button statement = new() { Text="Customer Statement", AutoSize=true, MinimumSize=new Size(155, 42) };
+    private readonly Button more = new() { Text="More", AutoSize=true, MinimumSize=new Size(100, 42) };
     private readonly DataGridView balances = Grid();
     private readonly DataGridView movements = Grid();
     private int selectedId;
@@ -44,9 +51,31 @@ public sealed class CustomersView : UserControl
     private bool lastAppliedIncludeInactive;
     private CustomerEditorSnapshot? savedSnapshot;
 
-    public CustomersView(ICustomerService service, UserSession session, ICustomerStatementReportService statementReports, IBusinessClock clock)
+    public CustomersView(ICustomerService service, UserSession session, ICustomerStatementReportService statementReports,
+        IBusinessClock clock, ICommunicationSettingsService? communicationSettings = null,
+        ICommunicationService? communications = null, Action<int>? openCommunicationHistory = null)
+        : this(service, session, statementReports, clock, communicationSettings, communications,
+            openCommunicationHistory, UnsavedChangesDialog.Ask,
+            (owner, message, title) => MessageBox.Show(owner, message, title,
+                MessageBoxButtons.OK, MessageBoxIcon.Warning),
+            new WinFormsOneOffReminderInteraction())
+    {
+    }
+
+    internal CustomersView(ICustomerService service, UserSession session, ICustomerStatementReportService statementReports,
+        IBusinessClock clock, ICommunicationSettingsService? communicationSettings,
+        ICommunicationService? communications, Action<int>? openCommunicationHistory,
+        Func<IWin32Window?, string, string, UnsavedChangesChoice> askUnsavedChanges,
+        Action<IWin32Window?, string, string> showCustomerWarning,
+        IOneOffReminderInteraction oneOffInteraction)
     {
         this.service=service; this.session=session; this.statementReports=statementReports; this.clock=clock;
+        this.communicationSettings = communicationSettings;
+        this.communications = communications;
+        this.openCommunicationHistory = openCommunicationHistory;
+        this.askUnsavedChanges = askUnsavedChanges;
+        this.showCustomerWarning = showCustomerWarning;
+        this.oneOffInteraction = oneOffInteraction;
         Dock=DockStyle.Fill; AutoScaleMode=AutoScaleMode.Dpi; BackColor=Color.FromArgb(245,247,250);
         customerType.Items.Add(new CustomerTypeOption(CustomerType.Account, "Account"));
         customerType.Items.Add(new CustomerTypeOption(CustomerType.CashCod, "Cash / COD"));
@@ -89,7 +118,7 @@ public sealed class CustomersView : UserControl
         addNew.Click += async (_,_) =>
         {
             if(await ConfirmCanLeaveAsync())
-                NewCustomer();
+                await NewCustomerAsync();
         };
         customerGrid.SelectionChanged += async (_,_) =>
         {
@@ -206,10 +235,18 @@ public sealed class CustomersView : UserControl
         save.Click += async (_, _) => await SaveAsync();
         deactivate.Click += async (_, _) => await ToggleActiveAsync();
         statement.Click += async (_, _) => await GenerateStatementAsync();
+        var moreMenu = new ContextMenuStrip();
+        moreMenu.Items.Add("Deactivate / Reactivate", null, async (_, _) => await ToggleActiveAsync());
+        moreMenu.Items.Add("One-off Reminder Preview", null, async (_, _) => await OneOffAsync());
+        moreMenu.Items.Add("Communication History", null, (_, _) =>
+        {
+            if (selectedId != 0) openCommunicationHistory?.Invoke(selectedId);
+        });
+        more.Click += (_, _) => moreMenu.Show(more, new Point(0, more.Height));
 
         actions.Controls.Add(save);
-        actions.Controls.Add(deactivate);
         actions.Controls.Add(statement);
+        actions.Controls.Add(more);
         actions.Controls.Add(status);
 
         form.Controls.Add(actions, 0, 7);
@@ -378,20 +415,19 @@ public sealed class CustomersView : UserControl
             }
         }
 
-        selectedId = targetId;
-
-        var c = await service.GetAsync(selectedId);
+        var c = await service.GetAsync(targetId);
 
         // A stale async selection event must never overwrite the editor after
         // the filtered list has moved to another customer.
         if (c is null ||
             customerGrid.SelectedRows.Count == 0 ||
             Convert.ToInt32(
-                customerGrid.SelectedRows[0].Cells[0].Value) != selectedId)
+                customerGrid.SelectedRows[0].Cells[0].Value) != targetId)
         {
             return;
         }
 
+        selectedId = targetId;
         selectedRevision = c.Revision;
         code.Text = c.CustomerCode ?? "";
         name.Text = c.Name;
@@ -444,13 +480,16 @@ public sealed class CustomersView : UserControl
         movements.Rows.Clear(); foreach(var m in await service.GetRecentMovementsAsync(selectedId)) movements.Rows.Add(m.Date.ToString("dd/MM/yyyy"),m.Direction,m.ContainerType,m.Quantity,m.Reference ?? "",m.CreatedBy ?? "");
     }
 
-    private void NewCustomer()
+    private async Task NewCustomerAsync()
     {
         suppressSelectionChanged=true;
         try
         {
+            var draftDefaults = communicationSettings is null
+                ? new NewCustomerCommunicationDefaults(true, true)
+                : await communicationSettings.GetNewCustomerDefaultsAsync();
             customerGrid.ClearSelection();
-            selectedId=0; selectedRevision=0; code.Clear(); name.Clear(); customerType.SelectedIndex=0; contact.Clear(); phone.Clear(); mobile.Clear(); email.Clear(); address.Clear(); notes.Clear(); emailReminders.Checked=true; smsReminders.Checked=true; optOut.Checked=false; deactivate.Enabled=false; status.Text="New customer"; balances.Rows.Clear(); movements.Rows.Clear(); statement.Enabled=false;
+            selectedId=0; selectedRevision=0; code.Clear(); name.Clear(); customerType.SelectedIndex=0; contact.Clear(); phone.Clear(); mobile.Clear(); email.Clear(); address.Clear(); notes.Clear(); emailReminders.Checked=draftDefaults.AllowEmail; smsReminders.Checked=draftDefaults.AllowSms; optOut.Checked=false; deactivate.Enabled=false; status.Text="New customer"; balances.Rows.Clear(); movements.Rows.Clear(); statement.Enabled=false;
             savedSnapshot=CaptureSnapshot();
         }
         finally
@@ -458,6 +497,13 @@ public sealed class CustomersView : UserControl
             suppressSelectionChanged=false;
         }
         code.Focus();
+    }
+
+    private async Task OneOffAsync()
+    {
+        if (selectedId == 0 || communications is null) return;
+        var flow = new OneOffReminderFlow(communications, clock, oneOffInteraction);
+        await flow.RunAsync(selectedId, () => ConfirmCanLeaveAsync(reconcileCurrentEditor: true), FindForm());
     }
 
     private async Task<bool> SaveAsync(bool reload=true)
@@ -481,12 +527,12 @@ public sealed class CustomersView : UserControl
         }
         catch(Exception ex)
         {
-            MessageBox.Show(ex.Message,"Customer",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            showCustomerWarning(FindForm(), ex.Message, "Customer");
             return false;
         }
     }
 
-    public async Task<bool> ConfirmCanLeaveAsync()
+    public async Task<bool> ConfirmCanLeaveAsync(bool reconcileCurrentEditor=false)
     {
         if(!HasUnsavedChanges())
             return true;
@@ -497,7 +543,7 @@ public sealed class CustomersView : UserControl
                 : $"customer '{code.Text.Trim()}'"
             : $"customer '{name.Text.Trim()}'";
 
-        var answer=UnsavedChangesDialog.Ask(
+        var answer=askUnsavedChanges(
             FindForm(),
             "Unsaved Customer Changes",
             $"You have unsaved changes to {label}.\n\nWhat would you like to do?");
@@ -506,9 +552,13 @@ public sealed class CustomersView : UserControl
             return false;
 
         if(answer==UnsavedChangesChoice.Discard)
+        {
+            if(reconcileCurrentEditor)
+                await ReloadAsync(selectedId);
             return true;
+        }
 
-        return await SaveAsync(reload:false);
+        return await SaveAsync(reload:reconcileCurrentEditor);
     }
 
     private CustomerEditorSnapshot CaptureSnapshot() =>
@@ -584,7 +634,7 @@ public sealed class CustomersView : UserControl
         await service.SetActiveAsync(selectedId,!c.IsActive); await ReloadAsync(selectedId); await SelectionChangedAsync();
     }
 
-    private void SetEditEnabled(bool enabled){ foreach(var t in new[]{code,name,contact,phone,mobile,email,address,notes}) t.ReadOnly=!enabled; customerType.Enabled=enabled; emailReminders.Enabled=enabled; smsReminders.Enabled=enabled; optOut.Enabled=enabled; save.Enabled=enabled; deactivate.Enabled=enabled; addNew.Enabled=enabled; }
+    private void SetEditEnabled(bool enabled){ foreach(var t in new[]{code,name,contact,phone,mobile,email,address,notes}) t.ReadOnly=!enabled; customerType.Enabled=enabled; emailReminders.Enabled=enabled; smsReminders.Enabled=enabled; optOut.Enabled=enabled; save.Enabled=enabled; deactivate.Enabled=enabled; addNew.Enabled=enabled; more.Enabled=enabled; }
     private CustomerType SelectedCustomerType() =>
         customerType.SelectedItem is CustomerTypeOption option ? option.Value : CustomerType.Account;
 

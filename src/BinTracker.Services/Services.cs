@@ -21,6 +21,7 @@ public sealed class UserSession(IBusinessClock clock) : IUserContext
         Username: "anonymous",
         DisplayName: "Not signed in",
         Role: UserRole.Viewer,
+        AuthorizationRevision: 0,
         MustChangePassword: false,
         LoginUtc: null);
 
@@ -31,6 +32,7 @@ public sealed class UserSession(IBusinessClock clock) : IUserContext
     public string Username => Volatile.Read(ref state).Username;
     public string DisplayName => Volatile.Read(ref state).DisplayName;
     public UserRole Role => Volatile.Read(ref state).Role;
+    public long AuthorizationRevision => Volatile.Read(ref state).AuthorizationRevision;
     public bool MustChangePassword => Volatile.Read(ref state).MustChangePassword;
     public DateTime? LoginUtc => Volatile.Read(ref state).LoginUtc;
     public bool IsAuthenticated => Volatile.Read(ref state).UserId.HasValue;
@@ -44,6 +46,7 @@ public sealed class UserSession(IBusinessClock clock) : IUserContext
             user.Username,
             user.DisplayName,
             user.Role,
+            user.AuthorizationRevision,
             user.MustChangePassword,
             clock.UtcNow));
     }
@@ -63,6 +66,7 @@ public sealed class UserSession(IBusinessClock clock) : IUserContext
                 Username = user.Username,
                 DisplayName = user.DisplayName,
                 Role = user.Role,
+                AuthorizationRevision = user.AuthorizationRevision,
                 MustChangePassword = user.MustChangePassword
             };
             if (ReferenceEquals(
@@ -105,6 +109,7 @@ public sealed class UserSession(IBusinessClock clock) : IUserContext
         string Username,
         string DisplayName,
         UserRole Role,
+        long AuthorizationRevision,
         bool MustChangePassword,
         DateTime? LoginUtc);
 }
@@ -850,7 +855,9 @@ internal sealed class AuthenticationService(
                         .ExecuteUpdateAsync(
                             setters => setters
                                 .SetProperty(x => x.IsLocked, true)
-                                .SetProperty(x => x.LockedUtc, clock.UtcNow),
+                                .SetProperty(x => x.LockedUtc, clock.UtcNow)
+                                .SetProperty(x => x.AuthorizationRevision,
+                                    x => x.AuthorizationRevision + 1),
                             token);
 
                     user = await db.UserAccounts
@@ -1082,6 +1089,17 @@ internal sealed class UserService(
                 };
                 scope.Db.UserAccounts.Add(user);
                 await scope.Db.SaveChangesAsync(token);
+                if (role == UserRole.Operator)
+                    scope.Db.CommunicationUserPermissions.Add(new()
+                    {
+                        UserId = user.Id,
+                        CanPrepareManual = true,
+                        CanApproveScheduled = true,
+                        Revision = 1,
+                        UpdatedByUserId = actor.UserId,
+                        UpdatedByUsername = actor.Username,
+                        UpdatedUtc = clock.UtcNow
+                    });
                 scope.Append(
                     "USER_CREATED",
                     "UserAccount",
@@ -1112,10 +1130,15 @@ internal sealed class UserService(
             var user = await scope.Db.UserAccounts.AsNoTracking()
                 .SingleAsync(x => x.Id == userId, token);
             var before = user.IsActive;
+            if (before == active)
+                return false;
             await scope.Db.UserAccounts
                 .Where(x => x.Id == userId)
                 .ExecuteUpdateAsync(
-                    setters => setters.SetProperty(x => x.IsActive, active),
+                    setters => setters
+                        .SetProperty(x => x.IsActive, active)
+                        .SetProperty(x => x.AuthorizationRevision,
+                            x => x.AuthorizationRevision + 1),
                     token);
             scope.Append(
                 active ? "USER_ACTIVATED" : "USER_DEACTIVATED",
@@ -1154,7 +1177,9 @@ internal sealed class UserService(
                             .SetProperty(x => x.PasswordChangedUtc, clock.UtcNow)
                             .SetProperty(x => x.FailedLoginCount, 0)
                             .SetProperty(x => x.IsLocked, false)
-                            .SetProperty(x => x.LockedUtc, (DateTime?)null),
+                            .SetProperty(x => x.LockedUtc, (DateTime?)null)
+                            .SetProperty(x => x.AuthorizationRevision,
+                                x => x.IsLocked ? x.AuthorizationRevision + 1 : x.AuthorizationRevision),
                         token);
                 scope.Append(
                     "PASSWORD_RESET_BY_ADMIN",
@@ -1186,6 +1211,9 @@ internal sealed class UserService(
             var user = await scope.Db.UserAccounts.AsNoTracking()
                 .SingleAsync(x => x.Id == userId, token);
 
+            if (user.IsLocked == locked)
+                return false;
+
             if (locked)
             {
                 await scope.Db.UserAccounts
@@ -1193,7 +1221,9 @@ internal sealed class UserService(
                     .ExecuteUpdateAsync(
                         setters => setters
                             .SetProperty(x => x.IsLocked, true)
-                            .SetProperty(x => x.LockedUtc, clock.UtcNow),
+                            .SetProperty(x => x.LockedUtc, clock.UtcNow)
+                            .SetProperty(x => x.AuthorizationRevision,
+                                x => x.AuthorizationRevision + 1),
                         token);
             }
             else
@@ -1204,7 +1234,9 @@ internal sealed class UserService(
                         setters => setters
                             .SetProperty(x => x.IsLocked, false)
                             .SetProperty(x => x.LockedUtc, (DateTime?)null)
-                            .SetProperty(x => x.FailedLoginCount, 0),
+                            .SetProperty(x => x.FailedLoginCount, 0)
+                            .SetProperty(x => x.AuthorizationRevision,
+                                x => x.AuthorizationRevision + 1),
                         token);
             }
 
@@ -1237,10 +1269,26 @@ internal sealed class UserService(
             if (before == role)
                 return false;
 
+            if (role == UserRole.Operator && !await scope.Db.CommunicationUserPermissions
+                    .AnyAsync(x => x.UserId == userId, token))
+                scope.Db.CommunicationUserPermissions.Add(new()
+                {
+                    UserId = userId,
+                    CanPrepareManual = true,
+                    CanApproveScheduled = true,
+                    Revision = 1,
+                    UpdatedByUserId = actor.UserId,
+                    UpdatedByUsername = actor.Username,
+                    UpdatedUtc = clock.UtcNow
+                });
+
             await scope.Db.UserAccounts
                 .Where(x => x.Id == userId)
                 .ExecuteUpdateAsync(
-                    setters => setters.SetProperty(x => x.Role, role),
+                    setters => setters
+                        .SetProperty(x => x.Role, role)
+                        .SetProperty(x => x.AuthorizationRevision,
+                            x => x.AuthorizationRevision + 1),
                     token);
             scope.Append(
                 "USER_ROLE_CHANGED",
@@ -1446,6 +1494,8 @@ public static class ServiceSetup
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IBalanceService, BalanceService>();
         services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<ICommunicationService, CommunicationService>();
+        services.AddScoped<ICommunicationSettingsService, CommunicationSettingsService>();
         services.AddScoped<ICustomerStatementReportService, CustomerStatementReportService>();
         services.AddScoped<IContainerTypeService, ContainerTypeService>();
         services.AddScoped<IBusinessInformationService, BusinessInformationService>();

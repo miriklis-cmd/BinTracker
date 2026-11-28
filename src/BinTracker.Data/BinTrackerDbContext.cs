@@ -13,6 +13,18 @@ public sealed class BinTrackerDbContext(DbContextOptions<BinTrackerDbContext> op
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<ReminderDelivery> ReminderDeliveries => Set<ReminderDelivery>();
+    public DbSet<CommunicationSettings> CommunicationSettings => Set<CommunicationSettings>();
+    public DbSet<CommunicationUserPermission> CommunicationUserPermissions => Set<CommunicationUserPermission>();
+    public DbSet<CommunicationRun> CommunicationRuns => Set<CommunicationRun>();
+    public DbSet<CommunicationActiveCycle> CommunicationActiveCycles => Set<CommunicationActiveCycle>();
+    public DbSet<CommunicationRunRevision> CommunicationRunRevisions => Set<CommunicationRunRevision>();
+    public DbSet<CommunicationMessage> CommunicationMessages => Set<CommunicationMessage>();
+    public DbSet<CommunicationMessageRevision> CommunicationMessageRevisions => Set<CommunicationMessageRevision>();
+    public DbSet<CommunicationMessageBalance> CommunicationMessageBalances => Set<CommunicationMessageBalance>();
+    public DbSet<CommunicationApprovalDecision> CommunicationApprovalDecisions => Set<CommunicationApprovalDecision>();
+    public DbSet<CommunicationMessageApprovalBinding> CommunicationMessageApprovalBindings => Set<CommunicationMessageApprovalBinding>();
+    public DbSet<CommunicationCommandReceipt> CommunicationCommandReceipts => Set<CommunicationCommandReceipt>();
+    public DbSet<CommunicationAttempt> CommunicationAttempts => Set<CommunicationAttempt>();
     public DbSet<ImportRun> ImportRuns => Set<ImportRun>();
     public DbSet<MovementCorrectionOperation> MovementCorrectionOperations => Set<MovementCorrectionOperation>();
     public DbSet<MovementCorrectionLine> MovementCorrectionLines => Set<MovementCorrectionLine>();
@@ -114,6 +126,7 @@ public sealed class BinTrackerDbContext(DbContextOptions<BinTrackerDbContext> op
         b.Entity<UserAccount>(e =>
         {
             e.ToTable("UserAccounts");
+            e.Property(x => x.AuthorizationRevision).IsConcurrencyToken();
             e.Property(x => x.Username).HasMaxLength(100).IsRequired();
             e.Property(x => x.DisplayName).HasMaxLength(150).IsRequired();
             e.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
@@ -131,6 +144,146 @@ public sealed class BinTrackerDbContext(DbContextOptions<BinTrackerDbContext> op
             e.Property(x => x.ProviderResponse).HasMaxLength(2000);
             e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.CustomerId, x.CreatedUtc });
+        });
+
+        b.Entity<CommunicationSettings>(e =>
+        {
+            e.ToTable("CommunicationSettings");
+            e.Property(x => x.Revision).IsConcurrencyToken();
+            e.Property(x => x.TimeZoneId).HasMaxLength(CommunicationLimits.TimeZoneId).IsRequired();
+            e.Property(x => x.UpdatedByUsername).HasMaxLength(CommunicationLimits.ActorUsername).IsRequired();
+            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationUserPermission>(e =>
+        {
+            e.ToTable("CommunicationUserPermissions");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.Revision).IsConcurrencyToken();
+            e.Property(x => x.UpdatedByUsername).HasMaxLength(CommunicationLimits.ActorUsername).IsRequired();
+            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationRun>(e =>
+        {
+            e.ToTable("CommunicationRuns");
+            e.Property(x => x.Revision).IsConcurrencyToken();
+            e.Property(x => x.ScopeKey).HasMaxLength(CommunicationLimits.ScopeKey).IsRequired();
+            e.Property(x => x.CycleKey).HasMaxLength(CommunicationLimits.CycleKey).IsRequired();
+            e.Property(x => x.InitiatedByUsername).HasMaxLength(CommunicationLimits.ActorUsername).IsRequired();
+            e.Property(x => x.InitiatedByDisplayName).HasMaxLength(CommunicationLimits.ActorDisplayName).IsRequired();
+            e.Property(x => x.InitiatedSessionId).HasMaxLength(CommunicationLimits.SessionId).IsRequired();
+            e.Property(x => x.InitiatedClientInstanceId).HasMaxLength(CommunicationLimits.ClientInstanceId).IsRequired();
+            e.Property(x => x.InitiatedDeviceName).HasMaxLength(CommunicationLimits.DeviceName).IsRequired();
+            e.Property(x => x.CancelledByUsername).HasMaxLength(CommunicationLimits.ActorUsername);
+            e.HasIndex(x => new { x.ScopeKey, x.CycleKey, x.Kind }).IsUnique();
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.OneOffCustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.InitiatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.CancelledByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationActiveCycle>(e =>
+        {
+            e.ToTable("CommunicationActiveCycles");
+            e.HasKey(x => x.ScopeKey);
+            e.Property(x => x.ScopeKey).HasMaxLength(CommunicationLimits.ScopeKey);
+            e.Property(x => x.CycleKey).HasMaxLength(CommunicationLimits.CycleKey).IsRequired();
+            e.HasIndex(x => x.RunId).IsUnique();
+            e.HasOne<CommunicationRun>().WithMany().HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationRunRevision>(e =>
+        {
+            e.ToTable("CommunicationRunRevisions");
+            e.HasKey(x => new { x.RunId, x.Revision });
+            e.Property(x => x.PreparedByUsername).HasMaxLength(CommunicationLimits.ActorUsername).IsRequired();
+            e.Property(x => x.PreparedByDisplayName).HasMaxLength(CommunicationLimits.ActorDisplayName).IsRequired();
+            e.Property(x => x.PreparedSessionId).HasMaxLength(CommunicationLimits.SessionId).IsRequired();
+            e.Property(x => x.PreparedClientInstanceId).HasMaxLength(CommunicationLimits.ClientInstanceId).IsRequired();
+            e.Property(x => x.PreparedDeviceName).HasMaxLength(CommunicationLimits.DeviceName).IsRequired();
+            e.Property(x => x.SourceFingerprint).HasMaxLength(CommunicationLimits.Fingerprint).IsRequired();
+            e.HasOne<CommunicationRun>().WithMany().HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.PreparedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationMessage>(e =>
+        {
+            e.ToTable("CommunicationMessages");
+            e.HasIndex(x => new { x.RunId, x.CustomerId, x.Channel }).IsUnique();
+            e.HasOne<CommunicationRun>().WithMany().HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationMessageRevision>(e =>
+        {
+            e.ToTable("CommunicationMessageRevisions");
+            e.HasKey(x => new { x.MessageId, x.RunRevision });
+            e.Property(x => x.ReasonCode).HasMaxLength(CommunicationLimits.ReasonCode);
+            e.Property(x => x.CustomerCode).HasMaxLength(MasterDataLimits.CustomerCode).IsRequired();
+            e.Property(x => x.CustomerName).HasMaxLength(MasterDataLimits.CustomerName).IsRequired();
+            e.Property(x => x.Destination).HasMaxLength(CommunicationLimits.Destination).IsRequired();
+            e.Property(x => x.Subject).HasMaxLength(CommunicationLimits.Subject).IsRequired();
+            e.Property(x => x.Body).HasMaxLength(CommunicationLimits.Body).IsRequired();
+            e.Property(x => x.TemplateId).HasMaxLength(CommunicationLimits.TemplateId).IsRequired();
+            e.Property(x => x.ContentFingerprint).HasMaxLength(CommunicationLimits.Fingerprint).IsRequired();
+            e.HasOne<CommunicationMessage>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationMessageBalance>(e =>
+        {
+            e.ToTable("CommunicationMessageBalances");
+            e.HasKey(x => new { x.MessageId, x.RunRevision, x.ContainerTypeId });
+            e.Property(x => x.ContainerTypeName).HasMaxLength(MasterDataLimits.ContainerName).IsRequired();
+            e.HasOne<CommunicationMessageRevision>().WithMany()
+                .HasForeignKey(x => new { x.MessageId, x.RunRevision }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ContainerType>().WithMany().HasForeignKey(x => x.ContainerTypeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationApprovalDecision>(e =>
+        {
+            e.ToTable("CommunicationApprovalDecisions");
+            e.Property(x => x.ListFingerprint).HasMaxLength(CommunicationLimits.Fingerprint).IsRequired();
+            e.Property(x => x.ApprovedByUsername).HasMaxLength(CommunicationLimits.ActorUsername).IsRequired();
+            e.Property(x => x.ApprovedByDisplayName).HasMaxLength(CommunicationLimits.ActorDisplayName).IsRequired();
+            e.Property(x => x.ApprovedSessionId).HasMaxLength(CommunicationLimits.SessionId).IsRequired();
+            e.Property(x => x.ApprovedClientInstanceId).HasMaxLength(CommunicationLimits.ClientInstanceId).IsRequired();
+            e.Property(x => x.ApprovedDeviceName).HasMaxLength(CommunicationLimits.DeviceName).IsRequired();
+            e.HasIndex(x => x.ClientOperationId).IsUnique();
+            e.HasOne<CommunicationRun>().WithMany().HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationMessageApprovalBinding>(e =>
+        {
+            e.ToTable("CommunicationMessageApprovalBindings");
+            e.HasKey(x => new { x.ApprovalId, x.MessageId });
+            e.Property(x => x.ContentFingerprint).HasMaxLength(CommunicationLimits.Fingerprint).IsRequired();
+            e.HasOne<CommunicationApprovalDecision>().WithMany().HasForeignKey(x => x.ApprovalId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CommunicationMessage>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationCommandReceipt>(e =>
+        {
+            e.ToTable("CommunicationCommandReceipts");
+            e.HasKey(x => x.ClientOperationId);
+            e.Property(x => x.RequestFingerprint).HasMaxLength(CommunicationLimits.Fingerprint).IsRequired();
+            e.Property(x => x.ResultPayload).HasMaxLength(CommunicationLimits.CommandResultPayload);
+            e.Property(x => x.ActorUsername).HasMaxLength(CommunicationLimits.ActorUsername).IsRequired();
+            e.HasOne<CommunicationRun>().WithMany().HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CommunicationApprovalDecision>().WithMany().HasForeignKey(x => x.ResultApprovalId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<CommunicationAttempt>(e =>
+        {
+            e.ToTable("CommunicationAttempts");
+            e.Property(x => x.ContentFingerprint).HasMaxLength(CommunicationLimits.Fingerprint).IsRequired();
+            e.Property(x => x.SubmissionKey).HasMaxLength(200).IsRequired();
+            e.HasIndex(x => x.SubmissionKey).IsUnique();
+            e.HasIndex(x => new { x.MessageId, x.AttemptNumber }).IsUnique();
+            e.HasOne<CommunicationMessage>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CommunicationApprovalDecision>().WithMany().HasForeignKey(x => x.ApprovalId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<ImportRun>(e =>

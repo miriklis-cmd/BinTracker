@@ -12,7 +12,7 @@ Normal activated whole-root correction safely blocks any current Reversed line. 
 
 BT-SH-001 is fixed in alpha.11: every current report CSV path uses one protected serializer that neutralizes formula-leading text while retaining typed numeric output and established CSV/report ordering. BT-SH-002 is fixed in alpha.12 and BT-SH-003 in alpha.13. Alpha.14 Batch A fixes BT-SH-008/017/018/019/022/028/032; alpha.15 Batch B fixes BT-SH-006/030; alpha.16 Batch C fixes BT-SH-015/016/039/040/044; alpha.17 Batch D fixes BT-SH-038/043; alpha.18 Batch E fixes BT-SH-012/013/014/036/037 while implementing BT-BATCH-012; alpha.19 Batch F fixes BT-SH-027/033/034/035; accepted alpha.20 Batch G fixes BT-SH-005. Alpha.21 Batch H fixes BT-SH-047/048/049/050 through pinned/locked resolution, fail-closed online advisory scanning, SDK security analyzers and verified SHA-256 package manifests. Current totals are 37 `FIXED`, 0 `CONFIRMED-V1`, 0 `REVIEW-V1`, 11 `POST-V1` and 2 `NOT-APPLICABLE`; no Security-register v1 blocker remains, while final release security/reliability review remains pending.
 
-Current release: **v0.5.0-alpha.21**
+Current release: **v0.5.0-alpha.25**
 
 This file contains current defects/limitations that affect testing or production readiness. Completed history is in `docs/CHANGELOG.md`; future features are in `docs/Roadmap.md`; engineering cleanup is in `TECH-DEBT.md`.
 
@@ -26,9 +26,15 @@ The alpha.9.1 Windows P4 smoke reached the Resolve Reversed Batch Lines dialog a
 
 The alpha.9.2 canonical gate passed 795/795 automated tests with zero failures/skips and the expanded disposable Windows smoke proved the end-to-end Restore/RemainReversed and subsequent correction lineage listed in Testing. It then exposed that `Correct Entire Batch` rejected a valid lineage-native physical output because presentation compared that evidence batch with immutable original `RootMovementBatchId`. It also showed restoration as `Reversal` in Movement History and benefited from a larger disposition-dialog default. This is historical checkpoint evidence: BT-20-FIX4 corrected those items in alpha.9.3 at source/automated level, and later bounded Task20 Windows acceptance completed on alpha.9.10. The retained database, protected Batch #30 and preserved smoke database were not accessed or mutated during FIX4.
 
+## Import Review acceptance blocker — 24 November 2026
+
+Review can report Cash/Account Source-sheet conflicts (for example JOP present on both source sheets), Excel/BinTracker customer-type mismatches and dependent unresolved balance rows while Confirm new, Confirm existing and Map container all show zero. The current confirmation flow excludes conflict statuses. Reconciliation carries source worksheet/row metadata but the UI does not expose those columns or an issues-only/resolve workflow. The screenshot is failed acceptance for this scenario, not a resolved issue or deferred cosmetics.
+
+A Source conflict compares types within the workbook; a type mismatch compares the one source type with BinTracker. Unresolved matching counts affected balance rows and may repeat those parent conflicts. Missing B/Fwd/total mismatch need precise row context too. See `docs/ImportWizard.md` for definitions and source-backed limitations. Settle row/balance/type decisions before implementing a resolution; never silently sum/drop competing snapshots or change identities/types. BT-IMP-014 separately covers errors after execution starts.
+
 ## Medium priority — production readiness
 
-### Reports catalogue is incomplete
+### Reports catalogue exists; final report decisions/validation remain
 **Area:** Reports
 
 Market Floor, Customer Statement, Outstanding Containers, Daily Movements, Weekly Movements, Movement History, Monthly Summary and Daily Print Pack are implemented. Monthly Summary and Daily Print Pack operator acceptance passed; BT-RPT-009/010 and BT-MF-006 remain explicit release decisions/validation rather than reopening those accepted workflows.
@@ -45,10 +51,10 @@ It shows Returned Today, Taken Today, Outstanding and Requires Attention. Requir
 
 Business Information supports Business Name, Trading Name and Default Report Header, and current PDF reports use that identity. Logo storage/rendering and a shared branding layer for reports/email are not implemented yet.
 
-### Email/SMS controls are preferences only
+### Communications planning/review is in progress; live delivery is absent
 **Area:** Communications
 
-Customer reminder preferences and the legacy single `ReminderDelivery` persistence model exist, but no Communications service, schedule/approval workflow, worker, secure credential implementation or real Email/SMS provider/send workflow has been implemented. The approved BT-COMM-001..011 design is a target, not provider verification or acceptance.
+Local P4 records Communications contracts/services, schema19 migration/startup, settings/UI entry points and associated tests, plus the exact 1084/1084 integration-repair gate in the operative continuation. That checkpoint explicitly directs completion of whole-list provider-neutral planning/refresh/preview and operational review UI next. Do not claim the whole slice accepted from its file inventory or gate. Live Email/SMS providers, secure operational credentials, dispatch/worker and delivery acceptance remain later work. This documentation pass received current Markdown, not the local source or a new gate execution.
 
 ### Movement correction/reversal bounded Task20 acceptance is complete
 - Alpha.9.10 completed the bounded Items 1–8 Windows/operator inventory, including correction/disposition dialogs, native Administrator review and forensic drill-through, real concurrent multi-window stale-state handling, and the required 1920x1080/150% plus larger-effective-workspace DPI matrix.

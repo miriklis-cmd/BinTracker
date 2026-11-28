@@ -9,6 +9,52 @@ namespace BinTracker.Data;
 /// <summary>Provider shape inspection only; lineage semantics remain in existing validators.</summary>
 internal static partial class SqliteSchema17Capabilities
 {
+    internal static async Task ValidateRequiredDefinitionAsync(
+        SqliteConnection actual,
+        SqliteTransaction tx,
+        string referenceDdl,
+        IReadOnlyCollection<string> requiredTables,
+        string diagnosticPrefix,
+        CancellationToken token)
+    {
+        await using var reference = SqliteUtf16Length.CreateConnection(
+            "Data Source=:memory:;Foreign Keys=False;Pooling=False");
+        await reference.OpenAsync(token);
+        await using (var create = reference.CreateCommand())
+        {
+            create.CommandText = referenceDdl;
+            await create.ExecuteNonQueryAsync(token);
+        }
+
+        try
+        {
+            var expected = await ReadShapesAsync(reference, null, token);
+            var observed = await ReadShapesAsync(actual, tx, token);
+            foreach (var name in requiredTables)
+            {
+                if (!expected.TryGetValue(name, out var required))
+                    throw Missing(name, "REFERENCE", diagnosticPrefix);
+                if (!observed.TryGetValue(name, out var shape))
+                    throw Missing(name, "TABLE", diagnosticPrefix);
+                if (required.Columns.Any(column => !shape.Columns.Contains(column)))
+                    throw Missing(name, "COLUMN", diagnosticPrefix);
+                if (!required.PrimaryKey.SequenceEqual(shape.PrimaryKey))
+                    throw Missing(name, "PRIMARY_KEY", diagnosticPrefix);
+                if (required.ForeignKeys.Any(fk => !shape.ForeignKeys.Contains(fk)))
+                    throw Missing(name, "FOREIGN_KEY", diagnosticPrefix);
+                if (required.UniqueKeys.Any(key => !shape.UniqueKeys.Contains(key)))
+                    throw Missing(name, "UNIQUE_KEY", diagnosticPrefix);
+                if (required.Checks.Any(check => !shape.Checks.Contains(check)))
+                    throw Missing(name, "CHECK", diagnosticPrefix);
+            }
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is 1 or 11 or 26)
+        {
+            throw new StartupFault(StartupDatabaseFailure.StructuralCapabilityMissing,
+                new InvalidOperationException($"{diagnosticPrefix}:SQLITE_SHAPE", ex));
+        }
+    }
+
     internal static async Task ValidateAsync(SqliteConnection actual, SqliteTransaction tx, CancellationToken token)
     {
         // This empty in-memory DDL reference describes required capabilities, not a
@@ -75,6 +121,8 @@ internal static partial class SqliteSchema17Capabilities
         foreach (var entity in model.Model.GetEntityTypes())
         {
             var table = entity.GetTableName() ?? throw new StartupFault(StartupDatabaseFailure.StructuralCapabilityMissing);
+            if (table.StartsWith("Communication", StringComparison.Ordinal))
+                continue;
             if (!observed.TryGetValue(table, out var shape))
                 throw new StartupFault(StartupDatabaseFailure.StructuralCapabilityMissing);
             var store = StoreObjectIdentifier.Table(table, entity.GetSchema());
@@ -83,6 +131,8 @@ internal static partial class SqliteSchema17Capabilities
                 throw new StartupFault(StartupDatabaseFailure.StructuralCapabilityMissing);
             foreach (var property in entity.GetProperties())
             {
+                if (table == "UserAccounts" && property.Name == "AuthorizationRevision")
+                    continue;
                 var column = property.GetColumnName(store);
                 var requiredColumn = Canonical([column ?? string.Empty, property.GetRelationalTypeMapping().StoreType.ToUpperInvariant(),
                     property.IsNullable ? "0" : "1", "0"]);
@@ -142,6 +192,10 @@ internal static partial class SqliteSchema17Capabilities
 
     private sealed record Shape(HashSet<string> Columns, string[] PrimaryKey,
         IReadOnlyList<string> ForeignKeys, HashSet<string> UniqueKeys, HashSet<string> Checks);
+
+    private static StartupFault Missing(string table, string capability, string diagnosticPrefix) =>
+        new(StartupDatabaseFailure.StructuralCapabilityMissing,
+            new InvalidOperationException($"{diagnosticPrefix}:{table}:{capability}"));
 
     private static bool ForeignKeyUsesLocalColumn(string foreignKey, string column)
         => ForeignKeyRows(foreignKey).Any(parts => parts.Length > 1 && parts[1] == column);

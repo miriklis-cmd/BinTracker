@@ -29,18 +29,34 @@ The current legacy workbook defaults its operational Update Account / Update Cas
 
 ### 3. Review
 
-Review compares Source customers with the live BinTracker database and resolves:
+Review compares Source customers with the live BinTracker database. It supports the following review/planning areas; conflict detection is not a complete conflict-resolution workflow:
 
 - existing matches;
 - existing match override;
 - new customer Create / Skip;
 - normalized spacing/punctuation variants;
-- customer type conflicts;
+- detection of customer type/source conflicts (resolution gap below);
 - legacy container aliases;
 - unknown container-token mapping;
 - authoritative balance reconciliation.
 
 Decisions remain wizard-session state while navigating Back/Next.
+
+#### Known Review resolution gap — 24 November 2026
+
+The operator reported Review blocked by one type mismatch, one Source-sheet conflict, three unresolved-customer balance rows and one missing B/Fwd, while all three action counts were zero. That is failed acceptance for this scenario; it is not evidence that transactional safety is broken.
+
+| Warning | Actual current meaning | Current action/limitation |
+|---|---|---|
+| Source-sheet conflict | The normalized customer identity occurs with more than one detected customer type among Source entries. JOP on both Update Cash and Update Account is this case. Detection happens before an existing-customer match is assigned. | Blocked. Existing confirmation/Create/Skip do not accept this status; no cross-sheet resolution decision exists. |
+| Customer type mismatch | Exactly one detected source type disagrees with the matched BinTracker customer's type. | Blocked. Normal existing-match confirmation only handles `Existing`, not `TypeMismatch`. |
+| Unresolved customer matching | A balance row has no matching review customer, or its customer is `TypeMismatch`/`SourceConflict`. | This counts balance rows, not necessarily additional customers. Fixing the parent conflict may clear several dependent rows. |
+| B/Fwd missing | A snapshot has no parsed brought-forward value. | No automatic zero/default is permitted by the existing authoritative-opening rule. Identify/correct the source or agree a deliberate supported resolution. |
+| Excel total mismatch | B/Fwd + OUT - IN disagrees with the workbook target. | Needs affected-row investigation; it must not be silently imported. |
+
+Customer matches shows Review status and Source worksheet; Balance reconciliation/Open reconciliation shows customer and per-row status. SourceWorksheet/SourceRow exist in the reconciliation result but are not displayed as columns in the current reconciliation grid. There is no issues-only filter or dedicated resolve-conflicts action. These views can help identify a customer but do not provide a complete resolution route.
+
+Before changing behavior, agree which JOP source entries/balances/movements are authoritative and what customer classification should result. Never assume the two sheets should be summed, one silently discarded, separate customer identities created, or an existing customer's type silently changed. Preserve no-write Review and execution revalidation. Record any genuinely new business rule under a new permanent ID before implementation. This gap belongs to the existing matching/review/reconciliation acceptance, separately from BT-IMP-014 execution diagnostics.
 
 ### 4. Import
 
@@ -131,11 +147,12 @@ A different workbook for the same cutover date enters the implemented controlled
 
 ## Core importer status
 
-Analyse, Map, Review, transactional execution, exact-reimport blocking, changed-workbook Replace/Correct, ImportRun provenance/history and correction-difference persistence are implemented.
+Analyse, Map, eligible customer decisions, transactional execution, exact-reimport blocking, changed-workbook Replace/Correct, ImportRun provenance/history and correction-difference persistence are implemented. Review detects the conflicts above but cannot yet resolve them; the earlier broad claim that it resolves customer type conflicts was incorrect.
 
 ## Remaining importer work before v1.0
 
-- improved execution failure report with useful row/customer/container context;
+- resolve the reported Review conflict/row-discovery dead end after agreeing the required data decisions;
+- improved execution failure report with useful row/customer/container context (BT-IMP-014, distinct from Review);
 - deferred Review icon/rounded-card polish.
 
 Import Run history/details UI is implemented and is no longer a remaining item.
@@ -152,7 +169,7 @@ Import Run history/details UI is implemented and is no longer a remaining item.
 
 A changed fingerprint for an already-completed cutover date enters correction mode. Step 4 reviews the net differences and requires explicit Replace/Correct confirmation. The previous import is removed from the reconciliation baseline. The correction baseline uses legitimate history strictly before the cutover date, so same-day/later Manual/Batch activity remains on top rather than being absorbed into the corrected Excel opening position.
 
-The comparison and execution paths are prepared for the dormant lineage runtime. Explicit schema-17 composition obtains the replacement pre-cutover baseline from the single corrected operational projection authority, excludes the selected previous ImportRun exactly once, and executes through the caller-owned serializable transaction. Ordinary new imports use the same authority through `DateOnly.MaxValue`, preserving the accepted whole-ledger temporal scope rather than adopting the replacement cutoff. Projection failure/cancellation is fail-closed with no raw fallback or surviving import write. Previous ImportRun movement count/net remain persisted forensic evidence. Normal schema-16 composition retains existing raw behavior, and schema 17 remains dormant/unregistered.
+The accepted runtime uses the schema17 lineage layer under schema18 hardening; the local P4 candidate extends startup to schema19 Communications integration while retaining that lineage authority. Comparison obtains the replacement pre-cutover baseline from the single corrected operational projection authority, excludes the selected previous ImportRun exactly once, and execution participates in the caller-owned serializable transaction. Ordinary new imports use the same authority through `DateOnly.MaxValue`, preserving their established whole-ledger temporal scope rather than adopting the replacement cutoff. Projection failure/cancellation is fail-closed with no raw fallback or surviving import write. Previous ImportRun movement count/net remain persisted forensic evidence. Explicit schema16 compatibility fixtures retain their legacy calculation; they are not normal production composition.
 
 
 ## Correction UI

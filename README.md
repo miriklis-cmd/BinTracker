@@ -1,4 +1,6 @@
-# BinTracker v0.5.0-alpha.21
+# BinTracker v0.5.0-alpha.25
+
+Local development status, 28 November 2026: alpha.25 adds focused proof for the existing Communications planning path: an eligible inactive customer's persisted SMS preview uses the inactive template, unchanged content retains approval, and a saved status change invalidates only the SMS whose template/content changes while preserving historical decisions. No provider attempt or delivery row is created. Four representative alpha.23.2/alpha.24 PDF exports matched pixel-for-pixel at 144 DPI; the supplied alpha.24 BAT log reports 1,104 passed and a clean build/audit, but contains no candidate manifest and therefore does not establish exact-candidate identity or close BT-RPT-010. Communications P4 remains unfinished pending its other acceptance boundaries. See Roadmap/CONTINUATION for exact evidence boundaries.
 
 BinTracker is a .NET 8 Windows desktop application for tracking reusable container movements, customer/container balances, operational reporting and audited business activity.
 
@@ -39,10 +41,12 @@ See `KNOWN-ISSUES.md` and `docs/Roadmap.md`.
 
 Most important remaining items include:
 
+- Excel Import Review can flag Cash/Account source/type conflicts without an actionable resolution; see `docs/ImportWizard.md`;
+
 - Batch Entry edit/remove/Enter/Esc interaction smoke and complete BT-BATCH-010/011 manual recovery acceptance remain; alpha.18 enforces stable-user-ID draft ownership below WinForms;
 - dashboard operational pass;
 - Business Information branding expansion: logo + shared report/email output identity;
-- real Email/SMS reminder delivery;
+- completion of the local P4 whole-list Communications planning/review slice, followed by real Email/SMS delivery;
 - post-hardening Communications after accepted alpha.20 Batch G workbook resource budgets and alpha.21 Batch H build/dependency/artifact integrity;
 - production backup/restore;
 - the unresolved BT-AUD-006 Audit search/filter/export release decision and commercial-v1 activation decision;

@@ -93,13 +93,13 @@ public sealed class SecurityBatchDDatabaseIntegrityTests
     }
 
     [Fact]
-    public async Task Fresh_startup_publishes_schema18_and_all_modelled_string_checks()
+    public async Task Fresh_startup_publishes_schema19_and_all_modelled_string_checks()
     {
         await using var fixture = await Task20Fixture.CreateAsync(schema17: false,
             enabled: false, projection: false);
         using var ready = await fixture.Coordinator().StartAsync();
-        Assert.Equal(18, ready.SchemaVersion);
-        Assert.Equal(18, await fixture.ScalarAsync("SELECT Version FROM SchemaVersion WHERE Id=1;"));
+        Assert.Equal(19, ready.SchemaVersion);
+        Assert.Equal(19, await fixture.ScalarAsync("SELECT Version FROM SchemaVersion WHERE Id=1;"));
         await using var connection = await OpenAsync(fixture);
         Assert.Equal(SqliteSchema18Definition.ConstrainedTables().Count(), await ScalarAsync(connection,
             $"SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND sql LIKE '%{SqliteSchema18Definition.GuardColumn}%';"));
@@ -181,7 +181,7 @@ public sealed class SecurityBatchDDatabaseIntegrityTests
         await AssertIntegrityBackupValidAsync(fixture);
 
         using var retry = await fixture.Coordinator().StartAsync();
-        Assert.Equal(18, retry.SchemaVersion);
+        Assert.Equal(19, retry.SchemaVersion);
     }
 
     [Fact]
@@ -197,12 +197,33 @@ public sealed class SecurityBatchDDatabaseIntegrityTests
         Assert.True(failure.SchemaMutationAttempted);
         Assert.Equal(18, failure.PersistedState.SchemaVersion);
         Assert.Equal(18, await fixture.ScalarAsync("SELECT Version FROM SchemaVersion WHERE Id=1;"));
-        var evidence = Directory.GetFiles(BackupDirectory(fixture), "*", SearchOption.AllDirectories)
+        var schema18Evidence = Directory.GetFiles(BackupDirectory(fixture), "*", SearchOption.AllDirectories)
             .Order().ToArray();
 
         using var retry = await fixture.Coordinator().StartAsync();
         Assert.Equal(StartupDatabaseState.Schema18ValidationRequired, retry.InitialState);
-        Assert.Equal(evidence, Directory.GetFiles(
+        Assert.Equal(19, retry.SchemaVersion);
+        var afterSchema19 = Directory.GetFiles(
+            BackupDirectory(fixture), "*", SearchOption.AllDirectories).Order().ToArray();
+        Assert.All(schema18Evidence, path => Assert.Contains(path, afterSchema19));
+        var addedSchema19Evidence = afterSchema19.Except(schema18Evidence).Order().ToArray();
+        var schema19Manifest = Assert.Single(addedSchema19Evidence,
+            path => path.EndsWith(".manifest.json", StringComparison.Ordinal));
+        var schema19Backup = schema19Manifest[..^".manifest.json".Length];
+        Assert.Equal(new[]
+        {
+            schema19Backup,
+            schema19Backup + "-shm",
+            schema19Backup + "-wal",
+            schema19Manifest
+        }.Order(), addedSchema19Evidence);
+        using (var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(schema19Manifest)))
+            Assert.Equal("PreCommunicationsSchema19UpgradeRecovery",
+                manifest.RootElement.GetProperty("Purpose").GetString());
+
+        using var nativeRetry = await fixture.Coordinator().StartAsync();
+        Assert.Equal(StartupDatabaseState.Schema19ValidationRequired, nativeRetry.InitialState);
+        Assert.Equal(afterSchema19, Directory.GetFiles(
             BackupDirectory(fixture), "*", SearchOption.AllDirectories).Order().ToArray());
     }
 
@@ -211,7 +232,7 @@ public sealed class SecurityBatchDDatabaseIntegrityTests
     {
         await using var fixture = await Task20Fixture.CreateAsync();
         using (var ready = await fixture.Coordinator().StartAsync())
-            Assert.Equal(18, ready.SchemaVersion);
+            Assert.Equal(19, ready.SchemaVersion);
         await fixture.ExecuteAsync("""
             PRAGMA writable_schema=ON;
             UPDATE sqlite_master
@@ -224,6 +245,9 @@ public sealed class SecurityBatchDDatabaseIntegrityTests
 
         var failure = await Assert.ThrowsAsync<StartupDatabaseException>(() => fixture.Coordinator().StartAsync());
 
+        Assert.Equal(StartupDatabaseFailure.InfrastructureFailure, failure.Failure);
+        Assert.Equal(StartupDatabasePhase.NativeStructure, failure.Phase);
+        Assert.Contains("SCHEMA18_CONSTRAINT_MISSING:Customers", failure.ToString(), StringComparison.Ordinal);
         Assert.False(failure.SchemaMutationAttempted);
         Assert.Equal(before, await fixture.StateAsync());
     }
@@ -236,16 +260,22 @@ public sealed class SecurityBatchDDatabaseIntegrityTests
         var counts = await fixture.CountsAsync();
         var audit = await fixture.ScalarAsync("SELECT COUNT(*) FROM AuditEvents;");
         var fk = await fixture.ScalarAsync("SELECT COUNT(*) FROM pragma_foreign_key_list('LogicalMovementLines');");
-        var indexes = await fixture.ScalarAsync("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND sql IS NOT NULL;");
+        var indexes = await fixture.ScalarAsync("""
+            SELECT COUNT(*) FROM sqlite_master
+            WHERE type='index' AND sql IS NOT NULL AND tbl_name NOT LIKE 'Communication%';
+            """);
         var customerCode = await ScalarTextAsync(fixture, "SELECT CustomerCode FROM Customers WHERE Id=1;");
         var auditDescription = await ScalarTextAsync(fixture, "SELECT Description FROM AuditEvents ORDER BY Id LIMIT 1;");
 
         using var ready = await fixture.Coordinator().StartAsync();
-        Assert.Equal(18, ready.SchemaVersion);
+        Assert.Equal(19, ready.SchemaVersion);
         Assert.Equal(counts, await fixture.CountsAsync());
         Assert.Equal(audit, await fixture.ScalarAsync("SELECT COUNT(*) FROM AuditEvents;"));
         Assert.Equal(fk, await fixture.ScalarAsync("SELECT COUNT(*) FROM pragma_foreign_key_list('LogicalMovementLines');"));
-        Assert.Equal(indexes, await fixture.ScalarAsync("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND sql IS NOT NULL;"));
+        Assert.Equal(indexes, await fixture.ScalarAsync("""
+            SELECT COUNT(*) FROM sqlite_master
+            WHERE type='index' AND sql IS NOT NULL AND tbl_name NOT LIKE 'Communication%';
+            """));
         Assert.Equal(0, await fixture.ScalarAsync("SELECT COUNT(*) FROM pragma_foreign_key_check;"));
         Assert.Equal(1, await fixture.ScalarAsync("SELECT COUNT(*) FROM LogicalMovementBatches WHERE Status=1;"));
         Assert.Equal(customerCode, await ScalarTextAsync(fixture, "SELECT CustomerCode FROM Customers WHERE Id=1;"));

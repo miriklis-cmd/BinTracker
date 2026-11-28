@@ -1,5 +1,51 @@
 # BinTracker Current Release Notes
 
+## v0.5.0-alpha.25
+
+- Adds focused persisted-path proof that an eligible inactive customer's scheduled SMS preview uses `draft-sms-inactive-v1` and the stored inactive wording/content fingerprint.
+- Proves unchanged content retains its existing approval. After a saved active/inactive status change selects different SMS template/content, the affected SMS requires a fresh approval while unchanged email approval and the original revision/approval evidence remain intact.
+- The Communications planning selection passes 16/16 with zero failed/skipped, and the affected Release build passes with zero warnings/errors. No provider attempt or legacy delivery row is created. P4 remains unfinished pending its other schedule, retained migration/recovery, custom-icon and Windows/DPI acceptance boundaries.
+- Records that four representative alpha.23.2 versus alpha.24 PDF exports matched pixel-for-pixel at 144 DPI. The supplied alpha.24 BAT log reports exit 0, successful audit/security checks, zero build warnings/errors and 1,104 passed with zero failed/skipped, but contains no candidate manifest; it does not independently verify the exact candidate or close BT-RPT-010.
+
+## v0.5.0-alpha.24
+
+- Consolidates the identical PDF table header/body cell styling used by Daily Movements, Weekly Movements, Monthly Summary and Movement History into one internal helper pair.
+- Preserves each renderer's data, columns, layout, numeric formatting and existing null handling; no balance calculation or report framework changed.
+- The affected Services Release build and relevant existing PDF tests pass with zero failed/skipped. Representative rendered visual comparison, independent review and the fresh exact-candidate canonical BAT remain pending. BT-RPT-010 and Communications P4 remain open.
+
+## v0.5.0-alpha.23.2
+
+- Corrects dirty Customer navigation after alpha.23.1: choosing Save or Discard for source A now allows the captured destination B to remain selected and load its authoritative ID, revision and fields.
+- Cancel or failed Save restores/remains on A. A stale in-flight load cannot overwrite a newer grid selection, while same-customer one-off Save/Discard still reloads authoritative state.
+- Focused Release evidence passes 11/11 `CustomerSettingsBaselineCharacterizationTests`, zero failed/skipped; the affected WinForms build and dependencies complete with zero warnings/errors. Independent review, exact-candidate canonical BAT and manual Windows/DPI acceptance remain pending. P4 is unfinished and unaccepted.
+
+## v0.5.0-alpha.23.1
+
+- Keeps a cancelled communication run readable by persisting a new run/plan revision copied exactly from its prior stored plan; the original historical preview remains available and no current customer data is used to recreate content.
+- Reloads the Customer editor from authoritative persistence after a Save or Discard decision before one-off planning. This refreshes the real optimistic-concurrency revision and normalized fields, and removes discarded edits without saving them or leaving a dirty prompt.
+- Focused Release evidence passes 15 Communications planning integration tests and 7 customer/one-off WinForms tests, zero failed/skipped, with successful affected-project builds and zero warnings/errors. Independent review, the exact-candidate canonical BAT and manual Windows/DPI acceptance remain pending. P4 is unfinished and unaccepted.
+
+## Historical documentation reconciliation — 24 November 2026
+
+At that checkpoint, Roadmap separated implemented/accepted foundations, unresolved defects/acceptance, the single approved six-feature sequence and recurring final-release checks. It recorded the reported Import Review Cash/Account conflict dead end separately from BT-IMP-014 execution diagnostics, corrected stale dormant-import runtime wording and reconciled BT-SEC-008/011 to source-backed static status. The correction was merged against the uploaded local P4 Markdown, retaining its schema19/authorization amendments and exact 1084-test repair checkpoint; whole-list planning/review completion was then next. Product version and application/test/schema/provider behavior were unchanged by that documentation merge; it was not an import fix or new accepted build. See `docs/ReconciliationReport.md`.
+
+## v0.5.0-alpha.23
+
+- Adds the Customer More one-off planning/review flow using saved authoritative customer data. Unsaved edits first use the existing Save/Discard/Cancel prompt; Cancel or failed Save stops before a plan is created, while Discard does not save the editor.
+- Prepares a durable one-customer review plan, reads exact persisted run/revision/message previews and displays persisted content plus positive Container Type balances. It does not regenerate content, cross-net credits, add a PDF or add links.
+- Confirmation binds the exact selected persisted preview to the existing authorised approval command. Concurrent saved-data change publishes a new revision and records no approval; review cancellation invokes the exact-revision planning cancellation and never approves a channel.
+- Automatic-reminder opt-out alone remains non-blocking for an authorised one-off; saved channel opt-outs and provider suppression remain enforced by Services. Administrators and permitted Operators may act; disabled Operators and Viewers fail closed below WinForms.
+- Sending remains unavailable. Focused Release evidence passes 15 Communications planning integration cases and 9 affected WinForms tests, zero failed/skipped; both affected builds pass with zero warnings/errors. Independent review, exact-candidate canonical BAT and manual Windows/DPI acceptance remain pending. P4 is unfinished and unaccepted.
+
+## v0.5.0-alpha.22
+
+- Adds operational Communications History as a navigable list of immutable persisted message revisions. Each row identifies customer, channel, run/revision, prepared UTC time, actual planning/approval state, persisted destination and reason.
+- Adds Needs Attention as the actionable subset: blocked and held records only. Intentional skipped exclusions such as no positive balance, automatic opt-out and channel opt-out remain visible in History without being labelled delivery failures.
+- Selecting either list loads the exact persisted `(run, revision, message)` preview and snapshot. Historical destination, subject/body, template, balance and fingerprint evidence is not regenerated from current customer/settings/balance state.
+- Uses typed timestamp, revision, channel, run and status values for operator sorting. Default order is newest prepared revision first, then business/revision context, customer code/ID and channel before stable IDs; custom fallback sorting also distinguishes otherwise-identical message identities by run revision in both directions. Refresh preserves stable selection when the record still exists and clears stale detail otherwise.
+- Read authorization remains in Services for Administrators and Operators; Viewers are denied. Run/revision/message ownership and exact aggregate counters fail closed while legitimately persisted Held evidence remains readable. Approval display requires the complete creation-time channel/message/content/list fingerprint binding, rejecting cross-channel, incomplete or inconsistent evidence while preserving valid historical approvals. This review-only slice creates no `CommunicationAttempt`, legacy delivery row or provider/delivery outcome.
+- Focused Release evidence passes 14 Communications planning integration cases and 4 WinForms contract tests with zero failed/skipped; both affected builds pass with zero warnings/errors. Independent review, exact-candidate canonical BAT and manual Windows 1920x1080/150% plus larger-display acceptance remain pending. P4 is unfinished and unaccepted.
+
 ## v0.5.0-alpha.21
 
 - Implements final Security Hardening Batch H at static/focused evidence level: BT-SH-047/048/049/050 are `FIXED`; totals are 37 FIXED, 0 CONFIRMED-V1, 0 REVIEW-V1, 11 POST-V1 and 2 NOT-APPLICABLE.

@@ -9,6 +9,17 @@
 
 Engineering improvements that are not currently user-facing defects. Product work belongs in `docs/Roadmap.md`; active defects/limitations belong in `KNOWN-ISSUES.md`.
 
+## Incremental simplification plan
+
+Use the independently reviewed 0.5.0-alpha.23.2 candidate as the baseline. Its canonical Windows gate passed 1,104 tests. Treat that result as evidence for that candidate only. The simplification plan is separate from Communications acceptance.
+
+1. **Completed in alpha.24: shared PDF table cell styling.** Daily Movements, Weekly Movements, Monthly Summary and Movement History now use one plain internal header/body helper pair. Their layout, columns, data, number formatting and caller-specific null-to-blank behavior are unchanged in source. Four representative alpha.23.2/alpha.24 PDF pairs matched pixel-for-pixel at 144 DPI. The supplied alpha.24 BAT log reports a clean 1,104-test run but contains no candidate manifest, so it does not independently prove exact-candidate identity or close BT-RPT-010.
+2. **Next: trace one legacy movement calculation.** Start with Outstanding Containers. Its raw query is still exercised by the schema16 compatibility composition and service-only SQLite tests. Establish supported callers and migration obligations, then compare the lineage-backed and raw results under the accepted report rules. Retire the raw branch only when supported behavior is proven equivalent. Keep historical migrations and evidence.
+3. **Then simplify state and boundaries one workflow at a time.** Prioritize duplicate balance rules, import review state and Communications run versus content revision responsibilities. Remove pass-through wrappers or mappings only when callers and responsibilities show they are redundant. Keep provider-neutral service boundaries and the future API/database direction. Preserve authorization, balances, lineage, transaction safety and recovery. Startup and recovery changes require a demonstrated benefit and equivalent failure protection.
+4. **Reduce repeated verification work.** Use focused behavior checks during development and the required canonical gate on the stabilized candidate. Keep migration fixtures distinct from normal runtime fixtures. Reuse the verified operator runner and existing evidence when it applies. Consider duplicated status maintenance separately under the established governance rules.
+
+Measure progress by fewer implementations of a rule, fewer copies of state that must agree and fewer places to edit. Keep each change independently reviewable.
+
 ## Architecture
 
 - Continue separating WinForms presentation from reusable Services/domain policy so future mobile/web/CLI clients can reuse business logic.
@@ -29,6 +40,8 @@ Engineering improvements that are not currently user-facing defects. Product wor
 - PostgreSQL remains a candidate for future simultaneous multi-computer deployment; do not enable it until concurrency, migration and deployment are designed/tested.
 
 ## Import
+
+- Operator-reported Review conflicts are an acceptance defect, not merely cosmetics: type/source conflict statuses are excluded from existing confirmation and source row metadata is not exposed by reconciliation columns. Link dependent balance issues to their customer conflict and settle safe row/type decisions before implementation. BT-IMP-014 execution failure detail remains separate. See `docs/ImportWizard.md`.
 
 - Older replacement runs created before alpha.19.12.1 cannot have exact correction-difference detail reconstructed if their replaced movement rows are already gone. History explicitly labels these as “not captured by the build that created this run”; do not fabricate/backfill differences.
 - Import Run history is intentionally read-only. Do not add deletion/edit controls; corrections flow through Replace/Correct so provenance remains intact.
@@ -82,9 +95,9 @@ Engineering improvements that are not currently user-facing defects. Product wor
 - Make reminder sends idempotent/retry-safe to avoid duplicate Email/SMS after timeouts.
 - Store enough provider response metadata for support while avoiding sensitive payload leakage.
 - Keep reminder eligibility/business rules separate from provider adapters.
-- Replace the partial single `ReminderDelivery`/Pending-Sent-Failed-Skipped shape with the approved durable run/message/attempt and Accepted/Delivered/Failed/Uncertain model; preserve immutable attempts and link retries/reconciliation rather than overwriting evidence.
+- Complete the approved durable planning model alongside retained legacy `ReminderDelivery` evidence. Local P4 schema19 groundwork must preserve legacy rows as legacy/unverified; provider attempts and Accepted/Delivered/Failed/Uncertain delivery evidence belong to later dispatch. Preserve immutable attempts and link retries/reconciliation rather than overwriting evidence.
 - Design background-worker authentication/authorization, secret access/rotation/backup/recovery and crash/restart ownership. Do not reuse an interactive desktop session as implicit scheduled authority.
-- P2 settles account/Cash-COD and active/inactive eligibility, prepare/view/approve and one-off authority, automatic/channel/provider suppression, inactive SMS selection and status/template-change reapproval. Persisted actor/ownership/recovery, schema/migration/recovery, final copy and DST/shutdown/clock-change/missed-run execution boundaries remain to be designed before their applicable implementation slices.
+- P2 settles account/Cash-COD and active/inactive eligibility, prepare/view/approve and one-off authority, automatic/channel/provider suppression, inactive SMS selection and status/template-change reapproval. Local P4 settles shared actor/ownership/authorization-revision and schema19 migration/recovery design and records its integration-repair gate. Complete whole-list planning/review against those decisions; final copy and DST/shutdown/clock-change/missed-run execution boundaries remain later work.
 - Prove Gmail API, Graph, secure SMTP and Texto capabilities/outcome mappings with business-owned accounts; approved targets are not provider verification.
 - Keep post-v1 API/central SQL hosting and additional provider adapters outside the local-v1 slice while retaining reusable provider/client-neutral contracts.
 

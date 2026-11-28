@@ -30,14 +30,15 @@ internal static class SqliteSchemaMigrations
         new(16, "Movement correction operations and administrator review", ApplyV16Async)
     ];
 
-    // Schemas 17 and 18 are deliberately registered only at the atomic runtime
+    // Schemas 17 through 19 are deliberately registered only at the atomic runtime
     // cutover. Their governed preflight/backup/migration/postflight sequences are
     // owned by SqliteStartupDatabaseCoordinator, not this legacy callback shape.
     public static IReadOnlyList<SqliteSchemaMigration> All { get; } =
     [
         .. Schema16Baseline,
         new(17, "Logical movement lineage activation", ApplyV17ThroughCoordinatorOnlyAsync),
-        new(18, "Database integrity constraints", ApplyV18ThroughCoordinatorOnlyAsync)
+        new(18, "Database integrity constraints", ApplyV18ThroughCoordinatorOnlyAsync),
+        new(19, "Communications planning and review foundation", ApplyV19ThroughCoordinatorOnlyAsync)
     ];
 
     private static Task ApplyV17ThroughCoordinatorOnlyAsync(BinTrackerDbContext db) =>
@@ -47,6 +48,10 @@ internal static class SqliteSchemaMigrations
     private static Task ApplyV18ThroughCoordinatorOnlyAsync(BinTrackerDbContext db) =>
         throw new InvalidOperationException(
             "Schema 18 must be activated through the Data-owned startup coordinator.");
+
+    private static Task ApplyV19ThroughCoordinatorOnlyAsync(BinTrackerDbContext db) =>
+        throw new InvalidOperationException(
+            "Schema 19 must be activated through the Data-owned startup coordinator.");
 
     private static async Task ApplyV16Async(BinTrackerDbContext db)
     {

@@ -37,12 +37,12 @@ internal static class SqliteStartupInspection
                 var number = reader.GetInt64(1);
                 if (number < 0 || number > int.MaxValue || await reader.ReadAsync(token)) return Bad();
                 version = (int)number;
-                if (version > SqliteSchema18Definition.TargetSchemaVersion)
+                if (version > SqliteSchema19Definition.TargetSchemaVersion)
                     return new(StartupDatabaseState.UnsupportedFutureSchema, version, identity);
             }
 
             if (tables.Any(t => t.StartsWith("__", StringComparison.Ordinal))) return Bad(version);
-            if (version is not (17 or 18))
+            if (version is not (17 or 18 or 19))
             {
                 if (tables.Any(t => t.StartsWith("LogicalMovement", StringComparison.Ordinal))) return Bad(version);
                 foreach (var (table, columns) in new[]
@@ -65,6 +65,7 @@ internal static class SqliteStartupInspection
                 return Bad(version);
             return new(version switch
             {
+                19 => StartupDatabaseState.Schema19ValidationRequired,
                 18 => StartupDatabaseState.Schema18ValidationRequired,
                 17 => StartupDatabaseState.Schema17UpgradeRequired,
                 16 => StartupDatabaseState.Schema16ActivationRequired,
