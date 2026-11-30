@@ -1,7 +1,6 @@
 using BinTracker.Core;
 using BinTracker.Data;
 using BinTracker.Services;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -20,6 +19,7 @@ public sealed class OutstandingReportSqliteTests
             .GetRequiredService<
                 IDbContextFactory<BinTrackerDbContext>>();
 
+        int customerId;
         await using (var db =
                      await factory.CreateDbContextAsync())
         {
@@ -33,50 +33,15 @@ public sealed class OutstandingReportSqliteTests
 
             db.Customers.Add(customer);
             await db.SaveChangesAsync();
-
-            db.BinMovements.AddRange(
-                // Blue: 10 OUT - 3 IN = 7 as at 10 Aug.
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 5),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = customer.Id,
-                    ContainerTypeId = 1,
-                    Quantity = 10
-                },
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 10),
-                    MovementType = MovementType.In,
-                    Source = MovementSource.Manual,
-                    CustomerId = customer.Id,
-                    ContainerTypeId = 1,
-                    Quantity = 3
-                },
-                // Yellow is separate.
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 9),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = customer.Id,
-                    ContainerTypeId = 3,
-                    Quantity = 4
-                },
-                // Future relative to the report date; must not appear.
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 11),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = customer.Id,
-                    ContainerTypeId = 1,
-                    Quantity = 100
-                });
-
-            await db.SaveChangesAsync();
+            customerId = customer.Id;
         }
+
+        // Blue: 10 OUT - 3 IN = 7 as at 10 Aug; Yellow remains separate.
+        await SaveSingleAsync(scope, new(2026, 8, 5), MovementType.Out, customerId, 1, 10);
+        await SaveSingleAsync(scope, new(2026, 8, 10), MovementType.In, customerId, 1, 3);
+        await SaveSingleAsync(scope, new(2026, 8, 9), MovementType.Out, customerId, 3, 4);
+        // Future relative to the report date; must not appear.
+        await SaveSingleAsync(scope, new(2026, 8, 11), MovementType.Out, customerId, 1, 100);
 
         var service = scope.ServiceProvider
             .GetRequiredService<IOutstandingReportService>();
@@ -122,6 +87,7 @@ public sealed class OutstandingReportSqliteTests
             .GetRequiredService<
                 IDbContextFactory<BinTrackerDbContext>>();
 
+        int customerId;
         await using (var db =
                      await factory.CreateDbContextAsync())
         {
@@ -135,18 +101,10 @@ public sealed class OutstandingReportSqliteTests
 
             db.Customers.Add(customer);
             await db.SaveChangesAsync();
-
-            db.BinMovements.Add(new BinMovement
-            {
-                MovementDate = new DateOnly(2026, 8, 10),
-                MovementType = MovementType.In,
-                Source = MovementSource.Manual,
-                CustomerId = customer.Id,
-                ContainerTypeId = 1,
-                Quantity = 5
-            });
-            await db.SaveChangesAsync();
+            customerId = customer.Id;
         }
+
+        await SaveSingleAsync(scope, new(2026, 8, 10), MovementType.In, customerId, 1, 5);
 
         var service = scope.ServiceProvider
             .GetRequiredService<IOutstandingReportService>();
@@ -187,6 +145,8 @@ public sealed class OutstandingReportSqliteTests
             .GetRequiredService<
                 IDbContextFactory<BinTrackerDbContext>>();
 
+        int activeId;
+        int inactiveId;
         await using (var db =
                      await factory.CreateDbContextAsync())
         {
@@ -202,41 +162,21 @@ public sealed class OutstandingReportSqliteTests
                 CustomerCode = "BETA",
                 Name = "Beta Customer",
                 CustomerType = CustomerType.Account,
-                IsActive = false
+                IsActive = true
             };
 
             db.Customers.AddRange(active, inactive);
             await db.SaveChangesAsync();
+            activeId = active.Id;
+            inactiveId = inactive.Id;
+        }
 
-            db.BinMovements.AddRange(
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 1),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = active.Id,
-                    ContainerTypeId = 1,
-                    Quantity = 2
-                },
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 1),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = active.Id,
-                    ContainerTypeId = 3,
-                    Quantity = 3
-                },
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 1),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = inactive.Id,
-                    ContainerTypeId = 1,
-                    Quantity = 4
-                });
-
+        await SaveSingleAsync(scope, new(2026, 8, 1), MovementType.Out, activeId, 1, 2);
+        await SaveSingleAsync(scope, new(2026, 8, 1), MovementType.Out, activeId, 3, 3);
+        await SaveSingleAsync(scope, new(2026, 8, 1), MovementType.Out, inactiveId, 1, 4);
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            (await db.Customers.SingleAsync(x => x.Id == inactiveId)).IsActive = false;
             await db.SaveChangesAsync();
         }
 
@@ -264,17 +204,16 @@ public sealed class OutstandingReportSqliteTests
             .GetRequiredService<IDbContextFactory<BinTrackerDbContext>>();
         var asOfDate = new DateOnly(2026, 8, 10);
 
+        int alphaId;
+        int zuluId;
         await using (var db = await factory.CreateDbContextAsync())
         {
-            var inactiveContainer = await db.ContainerTypes.SingleAsync(x => x.Id == 2);
-            inactiveContainer.IsActive = false;
-
             var alpha = new Customer
             {
                 CustomerCode = "ALPHA-01",
                 Name = "Alpha Customer",
                 CustomerType = CustomerType.CashCod,
-                IsActive = false
+                IsActive = true
             };
             var zulu = new Customer
             {
@@ -285,62 +224,20 @@ public sealed class OutstandingReportSqliteTests
             };
             db.Customers.AddRange(alpha, zulu);
             await db.SaveChangesAsync();
+            alphaId = alpha.Id;
+            zuluId = zulu.Id;
+        }
 
-            db.BinMovements.AddRange(
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 8),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = alpha.Id,
-                    ContainerTypeId = 2,
-                    Quantity = 2
-                },
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 9),
-                    MovementType = MovementType.In,
-                    Source = MovementSource.Manual,
-                    CustomerId = alpha.Id,
-                    ContainerTypeId = 2,
-                    Quantity = 4
-                },
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 7),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = alpha.Id,
-                    ContainerTypeId = 1,
-                    Quantity = 4
-                },
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 6),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = alpha.Id,
-                    ContainerTypeId = 3,
-                    Quantity = 3
-                },
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 10),
-                    MovementType = MovementType.In,
-                    Source = MovementSource.Manual,
-                    CustomerId = alpha.Id,
-                    ContainerTypeId = 3,
-                    Quantity = 3
-                },
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 5),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = zulu.Id,
-                    ContainerTypeId = 1,
-                    Quantity = 1
-                });
+        await SaveSingleAsync(scope, new(2026, 8, 8), MovementType.Out, alphaId, 2, 2);
+        await SaveSingleAsync(scope, new(2026, 8, 9), MovementType.In, alphaId, 2, 4);
+        await SaveSingleAsync(scope, new(2026, 8, 7), MovementType.Out, alphaId, 1, 4);
+        await SaveSingleAsync(scope, new(2026, 8, 6), MovementType.Out, alphaId, 3, 3);
+        await SaveSingleAsync(scope, new(2026, 8, 10), MovementType.In, alphaId, 3, 3);
+        await SaveSingleAsync(scope, new(2026, 8, 5), MovementType.Out, zuluId, 1, 1);
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            (await db.Customers.SingleAsync(x => x.Id == alphaId)).IsActive = false;
+            (await db.ContainerTypes.SingleAsync(x => x.Id == 2)).IsActive = false;
             await db.SaveChangesAsync();
         }
 
@@ -400,6 +297,7 @@ public sealed class OutstandingReportSqliteTests
         var factory = scope.ServiceProvider
             .GetRequiredService<IDbContextFactory<BinTrackerDbContext>>();
 
+        int customerId;
         await using (var db = await factory.CreateDbContextAsync())
         {
             var customer = new Customer
@@ -410,28 +308,11 @@ public sealed class OutstandingReportSqliteTests
             };
             db.Customers.Add(customer);
             await db.SaveChangesAsync();
-
-            db.BinMovements.AddRange(
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 10),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = customer.Id,
-                    ContainerTypeId = 1,
-                    Quantity = int.MaxValue
-                },
-                new BinMovement
-                {
-                    MovementDate = new DateOnly(2026, 8, 10),
-                    MovementType = MovementType.Out,
-                    Source = MovementSource.Manual,
-                    CustomerId = customer.Id,
-                    ContainerTypeId = 1,
-                    Quantity = 1
-                });
-            await db.SaveChangesAsync();
+            customerId = customer.Id;
         }
+
+        await SaveBatchAsync(scope, new(2026, 8, 10), customerId, 1, int.MaxValue);
+        await SaveBatchAsync(scope, new(2026, 8, 10), customerId, 1, 1);
 
         var service = scope.ServiceProvider.GetRequiredService<IOutstandingReportService>();
         await Assert.ThrowsAsync<OverflowException>(() => service.QueryAsync(
@@ -440,34 +321,66 @@ public sealed class OutstandingReportSqliteTests
                 BalanceFilter: OutstandingBalanceFilter.AllNonZero)));
     }
 
-    private static async Task<AsyncServiceScope> CreateScopeAsync()
+    private static Task<SaveSingleMovementResult> SaveSingleAsync(
+        TestScope scope,
+        DateOnly date,
+        MovementType direction,
+        int customerId,
+        int containerTypeId,
+        int quantity) =>
+        scope.ServiceProvider.GetRequiredService<IMovementService>().SaveSingleAsync(new(
+            Guid.NewGuid(), date, direction, customerId, containerTypeId, quantity,
+            "outstanding report test", null));
+
+    private static Task<SaveMovementBatchResult> SaveBatchAsync(
+        TestScope scope,
+        DateOnly date,
+        int customerId,
+        int containerTypeId,
+        int quantity) =>
+        scope.ServiceProvider.GetRequiredService<IMovementService>().SaveBatchAsync(new(
+            Guid.NewGuid(), date, MovementType.Out, "outstanding report overflow",
+            [new(customerId, containerTypeId, quantity, null, null)]));
+
+    private static async Task<TestScope> CreateScopeAsync()
     {
-        var connection =
-            new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            $"BinTracker-outstanding-{Guid.NewGuid():N}");
+        var databasePath = Path.Combine(root, "active", "BinTracker.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
 
         var services = new ServiceCollection();
-        services.AddDbContextFactory<BinTrackerDbContext>(
-            options => options.UseSqlite(connection));
+        services.AddBinTrackerData(new DatabaseSettings
+        {
+            Provider = DatabaseProvider.Sqlite,
+            ConnectionString = $"Data Source={databasePath};Cache=Shared;Pooling=False"
+        }, Path.Combine(root, "backups"), Path.Combine(root, "locks"),
+            Path.Combine(root, "control", "pending-database-operation.json"));
         services.AddBinTrackerServices();
-        services.AddTestAuthenticatedUserContext();
+        services.AddTestAuthenticatedUserContext(UserRole.Operator);
 
         var provider = services.BuildServiceProvider();
+        var session = await DatabaseSetup.InitializeAsync(provider);
         var scope = provider.CreateAsyncScope();
+        return new(root, provider, session, scope);
+    }
 
-        var factory = scope.ServiceProvider
-            .GetRequiredService<
-                IDbContextFactory<BinTrackerDbContext>>();
+    private sealed class TestScope(
+        string root,
+        ServiceProvider provider,
+        StartupDatabaseSession session,
+        AsyncServiceScope scope) : IAsyncDisposable
+    {
+        public IServiceProvider ServiceProvider => scope.ServiceProvider;
 
-        await using var db =
-            await factory.CreateDbContextAsync();
-
-        await db.Database.EnsureCreatedAsync();
-        await DatabaseSetup.InitializeSqliteAsync(db);
-
-        // Keep the connection/provider alive for the lifetime of the scope.
-        scope.ServiceProvider.GetRequiredService<UserSession>();
-
-        return scope;
+        public async ValueTask DisposeAsync()
+        {
+            await scope.DisposeAsync();
+            session.Dispose();
+            await provider.DisposeAsync();
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
     }
 }

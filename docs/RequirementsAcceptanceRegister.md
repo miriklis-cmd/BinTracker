@@ -10,7 +10,7 @@ The matching/review/reconciliation contract retains its existing IDs/statuses, b
 
 Only BT-SEC-008 and BT-SEC-011 change status, from PLANNED-V1 to IMPLEMENTED-STATIC, with criterion-level evidence below. All other 263 rows, scopes and definitions remain unchanged. The 265-ID ledger totals are 146 IMPLEMENTED-STATIC, 44 IMPLEMENTED-ACCEPTED, 47 PLANNED-V1, 24 POST-V1 and 4 NEEDS-CONFIRMATION. These are requirement dispositions, not a percentage-complete estimate; static rows may still need operator acceptance, and planned rows include recurring release gates.
 
-Current baseline: **v0.5.0-alpha.25**
+Current baseline: **v0.5.0-alpha.26.1**
 
 This is the permanent requirements ledger for BinTracker. A requirement may change status or scope, but it must not silently disappear. `docs/Roadmap.md` provides sequencing; this register provides requirement identity and acceptance state.
 
@@ -19,6 +19,17 @@ The direct labels in `docs/FunctionalSpecification.md` are a separate legacy spe
 ### BT-REL-007 SDK policy decision — 11 November 2026
 
 The former alpha.23.3-only `global.json` self-heal requirement is superseded by the accepted alpha.21 security decision: the repository pins supported SDK 10.0.404 exactly with prerelease disabled and build tooling fails closed for a missing or incompatible SDK configuration. The controlled 10.0.404 maintenance update replaced the unavailable 10.0.403 SDK without changing this policy. The old deletion rule is historical, not permission to delete a current or user-managed file. This material change retains `BT-REL-007` and its existing static status; it does not establish a new release acceptance result.
+
+### Outstanding Containers projection-authority decision — 29 November 2026
+
+Jack approved retiring only direct Outstanding Containers reporting against an unmigrated schema16 database. Existing `BT-PRINT-003`, `BT-HIST-008/009` and `BT-CORR-028/029` already require corrected-authoritative as-of reporting and fail-closed projection, so no permanent ID, scope or status changes. `OutstandingReportService` now requires `IOperationalMovementProjectionAuthority` and has no raw `BinMovements` calculation. Shipping WinForms registers that authority and completes startup migration/readiness before report resolution. Schema16 remains a supported source for verified backup, migration, recovery and retained-history workflows; legacy correction/migration evidence and other reports' explicit compatibility behavior remain governed and were not removed.
+
+| Acceptance rule | Enforcement path | Proof/evidence | Current status |
+|---|---|---|---|
+| One Outstanding balance authority; no raw fallback | Required projection constructor dependency -> `PositionAsOf` -> exact projected Positions/Activity mapping | projection-backed report regressions and fail-closed projection tests | IMPLEMENTED-STATIC; full candidate gate pending |
+| Corrected earlier date governs cutoff and LastMovementDate | BT-CORR-028 movement-date semantics -> projected authoritative activity through cutoff | exact Sep 1/Sep 2/Sep 4 rows for corrected PROJ-A and unaffected PROJ-B control | IMPLEMENTED-STATIC; no manual acceptance promoted |
+| Supported schema16 input upgrades before the report runs | `Program`/`DatabaseSetup.InitializeAsync` -> startup coordinator -> schema19 readiness -> report scope | schema16 runtime activation test seeds an exact position, migrates and returns the exact projection-backed row | IMPLEMENTED-STATIC; retained production data was not touched |
+| Wider compatibility remains intact | existing migration catalogue, backup/recovery coordinator and non-Outstanding compatibility branches | focused legacy correction/reversal and startup/migration checks; historical accepted evidence retained | Unchanged; broader requirements keep their existing statuses |
 
 ## V1 sequencing and commercial-release decisions — 18 October 2026
 

@@ -8,7 +8,7 @@
 
 Task 19's shared-snapshot prerequisite was reviewed/canonically verified at commit `930f2c77b1df7cd4629be2faff662750431854fe`; BT-20-P2 includes that authority in normal schema17 composition, with schema18 as the accepted hardening startup level and local P4 extending Communications integration to schema19. The bounded Task20 retained-database rehearsal and real preview/print acceptance were completed; production recovery and full release acceptance remain separate.
 
-Current baseline: **v0.5.0-alpha.25**
+Current baseline: **v0.5.0-alpha.26.1**
 
 This is the practical operator/release checklist. `docs/RequirementsAcceptanceRegister.md` remains the authoritative implementation/status ledger; historical candidate detail belongs in `docs/CHANGELOG.md` and `docs/DocumentationAudit.md`.
 
@@ -124,6 +124,7 @@ Jack reported the v0.5.0-alpha.4 baseline smoke set accepted (8/8). Later candid
 - [S] Normal schema17 Customer Statement uses Opening = `PositionAsOf(StartDate - 1)`, inclusive StartDate..EndDate corrected activity and Closing = `PositionAsOf(EndDate)` without StartDate double counting; Windows/real-PDF acceptance remains pending.
 - [A] Daily Print Pack contains Outstanding Summary plus physical Movement Detail in one audited, readable PDF; bounded Task20 Item-7 Windows acceptance opened the real viewer Print dialog, proved all pages/sections printable without cropping and cancelled without requiring physical paper.
 - [A] Normal schema17 Daily Print Pack uses Task 19's one-snapshot Outstanding/detail/metadata composition; deterministic correction/reversal/restoration interleavings remain covered and projection failure/cancellation fails the pack. Bounded Task20 Item-7 real preview/print acceptance and the separate Item-8 Windows/DPI display matrix passed.
+- [S] Outstanding Containers requires the operational projection and has no raw-movement fallback. Exact projection-backed coverage includes cutoffs, corrected movements moved earlier, signed customer/Container Type rows, last movement date, credits, zero suppression, inactive filters, ordering/totals, overflow and fail-closed projection behavior. Supported schema16 startup upgrades to current readiness before the report resolves; other schema16 migration/recovery and report compatibility remain covered separately.
 - [P] Decide whether native Excel report export adds enough value beyond CSV.
 
 ## Activated correction, reversal and Administrator review authority

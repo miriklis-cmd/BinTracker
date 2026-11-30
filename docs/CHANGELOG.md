@@ -1,3 +1,16 @@
+## v0.5.0-alpha.26.1 (30 November 2026)
+
+- Corrected two Integration fixture-composition regressions exposed by the failed alpha.26 canonical BAT. The shared schema17 harness no longer eagerly resolves Daily Print Pack/Outstanding for unrelated tests, and Security Batch A's throwing projection is scoped to Outstanding rather than globally redirecting Daily.
+- Preserved the Outstanding projection-only production implementation, exact report assertions, schema16 migration/recovery coverage, authorization behavior and Communications P4 resume point. No production source changed in this correction.
+- The required focused selection passes 226/226 with zero failed/skipped. Alpha.26 remains failed historical BAT evidence; alpha.26.1 requires independent review and a fresh canonical BAT.
+
+## v0.5.0-alpha.26 (29 November 2026)
+
+- Removed `OutstandingReportService`'s optional projection/raw-`BinMovements` branch. The required operational projection is now the sole Outstanding balance and last-movement-date authority, including shared transactional Print Pack participation.
+- Added exact projection-backed cutoff proof for a correction moved earlier, with an unaffected credit control, and moved five ordinary report fixtures plus normal Print Pack characterization to the supported startup/mutation composition.
+- Kept schema16 correction/reversal tests at their effective-ledger boundary and added supported schema16 startup -> current migration -> exact Outstanding report proof. Backup/recovery, migration catalogue, retained history, other reports and their compatibility branches are unchanged.
+- Advanced Version/InformationalVersion to alpha.26; AssemblyVersion/FileVersion remain `0.5.0.0`. Focused affected integration coverage passes 41/41 with zero failed/skipped. Independent review and a fresh exact-candidate canonical BAT remain required; no acceptance/status promotion is claimed.
+
 ## v0.5.0-alpha.25 (28 November 2026)
 
 - Added one focused Communications planning regression over the existing service/persistence path. It proves persisted inactive SMS preview/template identity, approval retention when content is unchanged, SMS-only approval invalidation after a saved template-changing status update, fresh approval, immutable historical revision/decision evidence and zero attempt/delivery writes.

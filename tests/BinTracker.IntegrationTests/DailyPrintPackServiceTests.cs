@@ -177,59 +177,70 @@ public sealed class DailyPrintPackServiceTests
     }
 
     [Fact]
-    public async Task Normal_composition_preserves_alpha8_delegated_source_date_and_total_semantics()
+    public async Task Supported_composition_preserves_delegated_source_date_and_total_semantics()
     {
         var today = new DateOnly(2026, 9, 8);
-        await using var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
-        var services = new ServiceCollection();
-        services.AddSingleton<IBusinessClock>(new FixedClock(today));
-        services.AddDbContextFactory<BinTrackerDbContext>(
-            options => options.UseSqlite(connection));
-        services.AddBinTrackerServices();
-        services.AddTestAuthenticatedUserContext();
-        await using var provider = services.BuildServiceProvider();
-        var factory = provider.GetRequiredService<IDbContextFactory<BinTrackerDbContext>>();
-
-        await using (var db = await factory.CreateDbContextAsync())
+        var root = Path.Combine(Path.GetTempPath(), $"BinTracker-print-pack-{Guid.NewGuid():N}");
+        var databasePath = Path.Combine(root, "active", "BinTracker.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+        try
         {
-            await db.Database.EnsureCreatedAsync();
-            await DatabaseSetup.InitializeSqliteAsync(db);
-            var customer = new Customer
+            var services = new ServiceCollection();
+            services.AddSingleton<IBusinessClock>(new FixedClock(today));
+            services.AddBinTrackerData(new DatabaseSettings
             {
-                CustomerCode = "PACK",
-                Name = "Print Pack",
-                CustomerType = CustomerType.Account,
-                IsActive = true
-            };
-            db.Add(customer);
-            await db.SaveChangesAsync();
-            db.BinMovements.AddRange(
-                Movement(customer.Id, today.AddDays(-1), MovementType.Out,
-                    MovementSource.Manual, 5),
-                Movement(customer.Id, today, MovementType.In,
-                    MovementSource.Batch, 2),
-                Movement(customer.Id, today, MovementType.Out,
-                    MovementSource.Adjustment, 99),
-                Movement(customer.Id, today, MovementType.Out,
-                    MovementSource.ExcelImport, 3),
-                Movement(customer.Id, today.AddDays(1), MovementType.Out,
-                    MovementSource.Manual, 100));
-            await db.SaveChangesAsync();
+                Provider = DatabaseProvider.Sqlite,
+                ConnectionString = $"Data Source={databasePath};Cache=Shared;Pooling=False"
+            }, Path.Combine(root, "backups"), Path.Combine(root, "locks"),
+                Path.Combine(root, "control", "pending-database-operation.json"));
+            services.AddBinTrackerServices();
+            services.AddTestAuthenticatedUserContext(UserRole.Operator);
+            await using var provider = services.BuildServiceProvider();
+            using var session = await DatabaseSetup.InitializeAsync(provider);
+            await using var scope = provider.CreateAsyncScope();
+            var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<BinTrackerDbContext>>();
+
+            int customerId;
+            await using (var db = await factory.CreateDbContextAsync())
+            {
+                var customer = new Customer
+                {
+                    CustomerCode = "PACK",
+                    Name = "Print Pack",
+                    CustomerType = CustomerType.Account,
+                    IsActive = true
+                };
+                db.Add(customer);
+                await db.SaveChangesAsync();
+                customerId = customer.Id;
+            }
+
+            var movements = scope.ServiceProvider.GetRequiredService<IMovementService>();
+            await movements.SaveSingleAsync(new(Guid.NewGuid(), today.AddDays(-1),
+                MovementType.Out, customerId, 1, 5, "prior", null));
+            await movements.SaveSingleAsync(new(Guid.NewGuid(), today,
+                MovementType.In, customerId, 1, 2, "today-in", null));
+            await movements.SaveBatchAsync(new(Guid.NewGuid(), today, MovementType.Out, "today-out",
+                [new(customerId, 1, 3, null, null)]));
+
+            var pdf = await scope.ServiceProvider.GetRequiredService<IDailyPrintPackService>()
+                .BuildPdfAsync(today.AddDays(1));
+
+            Assert.Equal("%PDF", Encoding.ASCII.GetString(pdf, 0, 4));
+            await using var verification = await factory.CreateDbContextAsync();
+            var audit = Assert.Single(await verification.AuditEvents.AsNoTracking()
+                .Where(x => x.Action == "DAILY_PRINT_PACK_GENERATED")
+                .ToListAsync());
+            Assert.Equal("2026-09-08", audit.EntityId);
+            Assert.Contains("1 outstanding row(s)", audit.Description);
+            Assert.Contains("2 movement row(s)", audit.Description);
+            Assert.Contains("3 OUT, 2 IN", audit.Description);
         }
-
-        var pdf = await provider.GetRequiredService<IDailyPrintPackService>()
-            .BuildPdfAsync(today.AddDays(1));
-
-        Assert.Equal("%PDF", Encoding.ASCII.GetString(pdf, 0, 4));
-        await using var verification = await factory.CreateDbContextAsync();
-        var audit = Assert.Single(await verification.AuditEvents.AsNoTracking()
-            .Where(x => x.Action == "DAILY_PRINT_PACK_GENERATED")
-            .ToListAsync());
-        Assert.Equal("2026-09-08", audit.EntityId);
-        Assert.Contains("1 outstanding row(s)", audit.Description);
-        Assert.Contains("2 movement row(s)", audit.Description);
-        Assert.Contains("3 OUT, 2 IN", audit.Description);
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
     }
 
     private static ServiceProvider BuildProvider(

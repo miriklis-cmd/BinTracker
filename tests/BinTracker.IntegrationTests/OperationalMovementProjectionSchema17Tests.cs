@@ -1090,6 +1090,53 @@ public sealed class OperationalMovementProjectionSchema17Tests
     }
 
     [Fact]
+    public async Task Projection_backed_outstanding_uses_the_corrected_earlier_date_for_position_and_last_movement()
+    {
+        await using var h = await Harness.CreateAsync(enableProjectionBackedServices: true);
+        var correctedDate = new DateOnly(2026, 9, 2);
+        var originalDate = new DateOnly(2026, 9, 4);
+        var controlDate = new DateOnly(2026, 9, 1);
+
+        var corrected = await h.CreateSingleAsync(
+            originalDate, h.CustomerId, 1, 7);
+        var correctedLineId = Assert.Single(await h.LineIdsAsync(corrected.RootId));
+        await h.MutateAsync(corrected.RootId, 0,
+            MovementMutationRequest.Correct(
+                MovementMutationScope.Individual,
+                [new(correctedLineId)],
+                "move authoritative activity to its earlier date",
+                movementDate: MovementFieldIntent<DateOnly>.Selected(correctedDate),
+                quantity: MovementFieldIntent<int>.Selected(9)));
+        await h.CreateSingleAsync(
+            controlDate, h.OtherCustomerId, 2, 3, MovementType.In);
+
+        var beforeCorrectionDate = await h.Outstanding.QueryAsync(new OutstandingReportQuery(
+            controlDate,
+            BalanceFilter: OutstandingBalanceFilter.AllNonZero));
+        Assert.Collection(
+            beforeCorrectionDate.Rows,
+            row => Assert.Equal(
+                (h.OtherCustomerId, 2, -3, controlDate),
+                (row.CustomerId, row.ContainerTypeId, row.Balance, row.LastMovementDate)));
+
+        foreach (var asOfDate in new[] { correctedDate, originalDate })
+        {
+            var result = await h.Outstanding.QueryAsync(new OutstandingReportQuery(
+                asOfDate,
+                BalanceFilter: OutstandingBalanceFilter.AllNonZero));
+
+            Assert.Collection(
+                result.Rows,
+                row => Assert.Equal(
+                    (h.CustomerId, 1, 9, correctedDate),
+                    (row.CustomerId, row.ContainerTypeId, row.Balance, row.LastMovementDate)),
+                row => Assert.Equal(
+                    (h.OtherCustomerId, 2, -3, controlDate),
+                    (row.CustomerId, row.ContainerTypeId, row.Balance, row.LastMovementDate)));
+        }
+    }
+
+    [Fact]
     public async Task Projection_backed_outstanding_preserves_filters_metadata_order_and_visible_totals()
     {
         await using var h = await Harness.CreateAsync(enableProjectionBackedServices: true);
@@ -2473,12 +2520,10 @@ public sealed class OperationalMovementProjectionSchema17Tests
             Balances = services.GetRequiredService<IBalanceService>();
             Customers = services.GetRequiredService<ICustomerService>();
             ContainerTypes = services.GetRequiredService<IContainerTypeService>();
-            Outstanding = services.GetRequiredService<IOutstandingReportService>();
             Daily = services.GetRequiredService<IDailyMovementsReportService>();
             Weekly = services.GetRequiredService<IWeeklyMovementsReportService>();
             Monthly = services.GetRequiredService<IMonthlySummaryReportService>();
             MarketFloor = services.GetRequiredService<IMarketFloorReportService>();
-            DailyPrintPack = services.GetRequiredService<IDailyPrintPackService>();
             ImportExecution = services.GetRequiredService<IImportExecutionService>();
             Authority = new SqliteOperationalMovementProjectionAuthority(connectionString);
         }
@@ -2491,12 +2536,14 @@ public sealed class OperationalMovementProjectionSchema17Tests
         public IBalanceService Balances { get; }
         public ICustomerService Customers { get; }
         public IContainerTypeService ContainerTypes { get; }
-        public IOutstandingReportService Outstanding { get; }
+        public IOutstandingReportService Outstanding =>
+            services.GetRequiredService<IOutstandingReportService>();
         public IDailyMovementsReportService Daily { get; }
         public IWeeklyMovementsReportService Weekly { get; }
         public IMonthlySummaryReportService Monthly { get; }
         public IMarketFloorReportService MarketFloor { get; }
-        public IDailyPrintPackService DailyPrintPack { get; }
+        public IDailyPrintPackService DailyPrintPack =>
+            services.GetRequiredService<IDailyPrintPackService>();
         public IImportExecutionService ImportExecution { get; }
         public IOperationalMovementProjectionAuthority Authority { get; }
         public OutstandingReportResult PackOutstanding =>

@@ -12,7 +12,7 @@ Normal activated whole-root correction safely blocks any current Reversed line. 
 
 BT-SH-001 is fixed in alpha.11: every current report CSV path uses one protected serializer that neutralizes formula-leading text while retaining typed numeric output and established CSV/report ordering. BT-SH-002 is fixed in alpha.12 and BT-SH-003 in alpha.13. Alpha.14 Batch A fixes BT-SH-008/017/018/019/022/028/032; alpha.15 Batch B fixes BT-SH-006/030; alpha.16 Batch C fixes BT-SH-015/016/039/040/044; alpha.17 Batch D fixes BT-SH-038/043; alpha.18 Batch E fixes BT-SH-012/013/014/036/037 while implementing BT-BATCH-012; alpha.19 Batch F fixes BT-SH-027/033/034/035; accepted alpha.20 Batch G fixes BT-SH-005. Alpha.21 Batch H fixes BT-SH-047/048/049/050 through pinned/locked resolution, fail-closed online advisory scanning, SDK security analyzers and verified SHA-256 package manifests. Current totals are 37 `FIXED`, 0 `CONFIRMED-V1`, 0 `REVIEW-V1`, 11 `POST-V1` and 2 `NOT-APPLICABLE`; no Security-register v1 blocker remains, while final release security/reliability review remains pending.
 
-Current release: **v0.5.0-alpha.25**
+Current release: **v0.5.0-alpha.26.1**
 
 This file contains current defects/limitations that affect testing or production readiness. Completed history is in `docs/CHANGELOG.md`; future features are in `docs/Roadmap.md`; engineering cleanup is in `TECH-DEBT.md`.
 

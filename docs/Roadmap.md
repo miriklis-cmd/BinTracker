@@ -1,6 +1,6 @@
 # BinTracker Roadmap
 
-Current planning baseline: **v0.5.0-alpha.25**
+Current planning baseline: **v0.5.0-alpha.26.1**
 
 Reconciled on 25 November 2026 against all 27 Markdown files in the operator-supplied `BinTracker-current-docs-20261124-143324.zip`, including its newer operative P4 checkpoint and protected specification baseline. HEAD remains `69329cd475b603865cc4ae9029469b1199f80ab5`, but local uncommitted P4 work is ahead of pushed GitHub. The earlier ZIP reconciliation did not inspect source; alpha.22 History/Needs Attention and alpha.23 saved-data one-off slices are separately source-inspected and focused-tested in this candidate. See `docs/ReconciliationReport.md` for the earlier reconciliation and `docs/DocumentationAudit.md` for the current delta.
 
@@ -145,7 +145,7 @@ Default schedule is Friday 1 pm in configured business time, including Friday ac
 
 ### Reports
 
-The first bounded [Incremental simplification plan](../TECH-DEBT.md#incremental-simplification-plan) change consolidates PDF table-cell styling across the four named reports in alpha.24. Four representative alpha.23.2/alpha.24 exports matched pixel-for-pixel at 144 DPI; the broader BT-RPT-010 consistency/print/DPI pass remains open, and the supplied alpha.24 BAT log has no candidate manifest. The next simplification investigation traces Outstanding Containers compatibility callers before any raw-calculation removal; the approved product feature order and its acceptance gates continue to apply.
+The bounded [Incremental simplification plan](../TECH-DEBT.md#incremental-simplification-plan) first consolidated PDF table-cell styling across four reports in alpha.24. Alpha.26 then removed only the Outstanding Containers raw-movement calculation after exact projection-backed result proof and a supported schema16-startup/upgrade/report check; broader migration/recovery and other report compatibility remain. The broader BT-RPT-010 consistency/print/DPI pass remains open, and neither simplification closes Communications P4 or changes the approved product sequence.
 
 
 - [x] Customer Statement; two-page Market Floor; Outstanding/as-of-date; Daily Movements; both Weekly views; Movement History with persisted Movement ID; Monthly Summary; Daily Print Pack.

@@ -222,6 +222,11 @@ public sealed class SecurityBatchACharacterizationTests
             mustChangePassword: true);
         harness.Get<UserSession>().SignIn(user);
 
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            harness.Get<IDailyMovementsReportService>().QueryAsync(
+                new DailyMovementsReportQuery(new DateOnly(2026, 10, 15))));
+
+        harness.Get<UserSession>().SignIn(user);
         await harness.Get<IAuthenticationService>().ChangeOwnPasswordAsync(
             "CorrectHorse!42",
             "DifferentHorse!43");
@@ -317,6 +322,11 @@ public sealed class SecurityBatchACharacterizationTests
             services.AddDbContextFactory<BinTrackerDbContext>(options =>
                 options.UseSqlite(connection));
             services.AddBinTrackerServices();
+            services.AddScoped<IOutstandingReportService>(provider =>
+                new OutstandingReportService(
+                    provider.GetRequiredService<IDbContextFactory<BinTrackerDbContext>>(),
+                    provider.GetRequiredService<ICurrentAccountAuthorization>(),
+                    UnusedProjection.Instance));
 
             var provider = services.BuildServiceProvider();
             var scope = provider.CreateAsyncScope();
@@ -451,6 +461,17 @@ public sealed class SecurityBatchACharacterizationTests
             Func<TransactionalAuditScope, CancellationToken, Task<TResult>> operation,
             CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Transactional persistence was not expected.");
+    }
+
+    private sealed class UnusedProjection : IOperationalMovementProjectionAuthority
+    {
+        public static UnusedProjection Instance { get; } = new();
+
+        public Task<OperationalMovementProjectionResult> QueryAsync(
+            OperationalMovementProjectionScope scope,
+            CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException(
+                "Authorization characterization must not reach the operational projection.");
     }
 
 }

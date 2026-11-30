@@ -42,11 +42,23 @@ public sealed class Task20RuntimeActivationTests
     public async Task Normal_schema16_startup_migrates_then_holds_runtime_lease_until_session_disposal()
     {
         await using var f = await RuntimeFixture.CreateSchema16Async();
+        var (customerId, containerTypeId, movementDate) =
+            await f.SeedSchema16OutstandingPositionAsync();
         var coordinator = f.Services.GetRequiredService<IStartupDatabaseCoordinator>();
 
         var session = await coordinator.StartAsync();
         Assert.Equal(StartupDatabaseState.Schema16ActivationRequired, session.InitialState);
         Assert.Equal(19, await f.SchemaVersionAsync());
+        await using (var scope = f.Services.CreateAsyncScope())
+        {
+            var report = await scope.ServiceProvider
+                .GetRequiredService<IOutstandingReportService>()
+                .QueryAsync(new(f.Today));
+            var row = Assert.Single(report.Rows);
+            Assert.Equal(
+                (customerId, containerTypeId, 6, movementDate),
+                (row.CustomerId, row.ContainerTypeId, row.Balance, row.LastMovementDate));
+        }
         Assert.Throws<DatabaseUpgradeUnavailableException>(() =>
             new WindowsFileDatabaseUpgradeGate(f.LockDirectory,
                     new PendingDatabaseOperationConflictProbe(f.MarkerPath))
@@ -741,6 +753,36 @@ public sealed class Task20RuntimeActivationTests
             await db.SaveChangesAsync();
             var container = await db.ContainerTypes.Where(x => x.IsActive).OrderBy(x => x.Id).FirstAsync();
             return (customer.Id, container.Id);
+        }
+
+        internal async Task<(int CustomerId, int ContainerTypeId, DateOnly MovementDate)>
+            SeedSchema16OutstandingPositionAsync()
+        {
+            await using var db = await Services.GetRequiredService<IDbContextFactory<BinTrackerDbContext>>()
+                .CreateDbContextAsync();
+            var customer = new Customer
+            {
+                CustomerCode = "UPGRADE",
+                Name = "Upgraded Customer"
+            };
+            db.Customers.Add(customer);
+            await db.SaveChangesAsync();
+            var container = await db.ContainerTypes.OrderBy(x => x.Id).FirstAsync();
+            var movementDate = Today.AddDays(-2);
+            db.BinMovements.Add(new BinMovement
+            {
+                ClientOperationId = Guid.NewGuid(),
+                MovementDate = movementDate,
+                MovementType = MovementType.Out,
+                Source = MovementSource.Manual,
+                CustomerId = customer.Id,
+                ContainerTypeId = container.Id,
+                Quantity = 6,
+                CreatedBy = "schema16-upgrade",
+                CreatedUtc = Today.ToDateTime(new TimeOnly(1, 1), DateTimeKind.Utc)
+            });
+            await db.SaveChangesAsync();
+            return (customer.Id, container.Id, movementDate);
         }
 
         internal async Task AddUnrootedMovementAsync(int customerId, int containerTypeId)

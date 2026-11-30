@@ -156,23 +156,13 @@ public sealed class MovementCorrectionWorkflowTests
             Guid.NewGuid(), original, replacementDate, h.CustomerId, 1, MovementType.Out, 4,
             null, null, "Correct date and quantity"))).Lines);
 
-        var outstanding = h.Provider.GetRequiredService<IOutstandingReportService>();
-        var beforeReplacement = await outstanding.QueryAsync(new(
-            replacementDate.AddDays(-1), BalanceFilter: OutstandingBalanceFilter.AllNonZero));
-        var onReplacement = await outstanding.QueryAsync(new(
-            replacementDate, BalanceFilter: OutstandingBalanceFilter.AllNonZero));
-        var afterReplacement = await outstanding.QueryAsync(new(
-            replacementDate.AddDays(5), BalanceFilter: OutstandingBalanceFilter.AllNonZero));
-
-        Assert.Empty(beforeReplacement.Rows);
-        Assert.Equal(4, Assert.Single(onReplacement.Rows).Balance);
-        Assert.Equal(4, Assert.Single(afterReplacement.Rows).Balance);
+        Assert.Equal(0, await h.EffectivePositionAsOfAsync(replacementDate.AddDays(-1)));
+        Assert.Equal(4, await h.EffectivePositionAsOfAsync(replacementDate));
+        Assert.Equal(4, await h.EffectivePositionAsOfAsync(replacementDate.AddDays(5)));
 
         var reversed = await h.Corrections.ReverseAsync(new(
             Guid.NewGuid(), corrected.ReplacementMovementId, "Corrected dispatch did not occur"));
-        var onReversal = await outstanding.QueryAsync(new(
-            new DateOnly(2026, 8, 26), BalanceFilter: OutstandingBalanceFilter.AllNonZero));
-        Assert.Empty(onReversal.Rows);
+        Assert.Equal(0, await h.EffectivePositionAsOfAsync(new DateOnly(2026, 8, 26)));
 
         var daily = h.Provider.GetRequiredService<IDailyMovementsReportService>();
         Assert.Empty((await daily.QueryAsync(new(originalDate))).Rows);
@@ -818,6 +808,17 @@ public sealed class MovementCorrectionWorkflowTests
         public async Task<long> AddMovement(DateOnly date, MovementType type, int qty, int customer, int container,
             MovementSource source = MovementSource.Manual, string? reference = null, string? notes = null)
         { await using var db = await Factory.CreateDbContextAsync(); var x = new BinMovement { MovementDate = date, MovementType = type, Quantity = qty, CustomerId = customer, ContainerTypeId = container, Source = source, ReferenceNumber = reference, Notes = notes }; db.Add(x); await db.SaveChangesAsync(); return x.Id; }
+        public async Task<int> EffectivePositionAsOfAsync(DateOnly date)
+        {
+            await using var db = await Factory.CreateDbContextAsync();
+            var balance = await db.EffectiveOperationalMovements()
+                .Where(x => x.CustomerId == CustomerId && x.ContainerTypeId == 1 &&
+                    x.MovementDate <= date)
+                .SumAsync(x => x.MovementType == MovementType.Out
+                    ? (long)x.Quantity
+                    : -(long)x.Quantity);
+            return QuantityMath.ToInt32(balance);
+        }
         public async Task<int> AddBatch(DateOnly date, MovementType type, int[] quantities)
         { await using var db = await Factory.CreateDbContextAsync(); var b = new MovementBatch { MovementDate = date, MovementType = type, Source = MovementSource.Batch }; db.Add(b); foreach (var q in quantities) b.Movements.Add(new BinMovement { MovementDate = date, MovementType = type, Source = MovementSource.Batch, CustomerId = CustomerId, ContainerTypeId = 1, Quantity = q }); await db.SaveChangesAsync(); return b.Id; }
         public async Task<long[]> BatchMovementIds(int id) { await using var db = await Factory.CreateDbContextAsync(); return await db.BinMovements.Where(x => x.MovementBatchId == id).OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync(); }

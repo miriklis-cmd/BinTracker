@@ -206,6 +206,7 @@ public sealed class SecurityBatchCValidationTests
             var services = new ServiceCollection();
             services.AddSingleton<IBusinessClock>(new FixedClock());
             services.AddDbContextFactory<BinTrackerDbContext>(options => options.UseSqlite(connection));
+            services.AddSingleton<IOperationalMovementProjectionAuthority, UnusedProjection>();
             services.AddBinTrackerServices();
             var provider = services.BuildServiceProvider();
             var scope = provider.CreateAsyncScope();
@@ -251,5 +252,14 @@ public sealed class SecurityBatchCValidationTests
             public DateOnly Today => Harness.Today;
             public string TimeZoneId => "Test/Fixed";
         }
+    }
+
+    private sealed class UnusedProjection : IOperationalMovementProjectionAuthority
+    {
+        public Task<OperationalMovementProjectionResult> QueryAsync(
+            OperationalMovementProjectionScope scope,
+            CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException(
+                "Enum validation must not reach the operational projection.");
     }
 }

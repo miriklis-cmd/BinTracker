@@ -1,5 +1,18 @@
 # BinTracker Current Release Notes
 
+## v0.5.0-alpha.26.1
+
+- Corrects only the two integration-fixture composition regressions exposed by the failed alpha.26 canonical BAT; production source and report behavior are unchanged from alpha.26.
+- Keeps actual Outstanding and Daily Print Pack coverage on the supported projection-backed composition while allowing unrelated legacy-composition tests to reach their original assertions. The Security Batch A authorization fixture no longer lets its Outstanding-only throwing projection redirect Daily.
+- The required focused selection passes 226/226 with zero failed/skipped. The Outstanding raw fallback remains removed, acceptance statuses remain unchanged, and independent review plus the full canonical BAT are still required.
+
+## v0.5.0-alpha.26
+
+- Retires only the raw-movement fallback in Outstanding Containers. `OutstandingReportService` now requires the operational projection used by supported startup and retains its existing snapshot, filters, ordering, signed totals and fail-closed behavior.
+- Adds independent exact-row proof for a correction moved from 4 September to 2 September 2026: the position is absent on 1 September, appears as `9 OUT` with last movement 2 September at both later cutoffs, while an unaffected Small Bin `3 CREDIT` control remains dated 1 September.
+- Moves ordinary Outstanding and normal Print Pack characterization onto supported startup/data composition. A schema16 startup regression seeds `6 OUT`, upgrades through current readiness and returns the same exact projection-backed customer/container row and movement date.
+- Preserves schema16 backup loading, upgrades, recovery, retained physical/correction history, legacy correction/reversal assertions and every other report's compatibility behavior. The focused affected selection passes 41/41 with zero failed/skipped. Independent review and the exact-candidate canonical BAT remain required; BT-RPT-010 and Communications P4 remain open.
+
 ## v0.5.0-alpha.25
 
 - Adds focused persisted-path proof that an eligible inactive customer's scheduled SMS preview uses `draft-sms-inactive-v1` and the stored inactive wording/content fingerprint.

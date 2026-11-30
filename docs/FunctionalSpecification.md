@@ -103,6 +103,7 @@ Alpha.18 automated acceptance covers User A persist/logout, User B owner-operati
 - BT-PRINT-010: Import opening adjustments contribute to opening/B/Fwd reporting and are not physical daily OUT/IN.
 - BT-HIST-008/009: Movement History/Audit are immutable evidence; Daily/Weekly/Monthly, balances, Outstanding and statements use current retrospectively corrected activity. PositionAsOf(D) includes authoritative MovementDate activity through D.
 - Numeric reads validate relevant complete current generations and aggregate inside one consistent provider read snapshot. Invalid/unrooted operational lineage fails the affected result rather than returning partial/raw-fallback totals.
+- Outstanding Containers requires the operational projection after supported startup readiness. Its as-of rows, signed per-customer/per-Container-Type balances and last movement dates use corrected-authoritative activity through the cutoff; there is no direct report route over an unmigrated schema16 database. This report-only retirement does not remove schema upgrades, backup/recovery, historical records or another report's explicit compatibility behavior.
 
 ## Reminders / Communications
 

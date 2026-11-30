@@ -153,6 +153,7 @@ Important security, master-data and movement changes create audit events.
 - Positive positions are outstanding; negative positions are credit.
 - Container types are never combined when calculating historical positions.
 - Inactive customers remain part of historical truth and may be included in historical reporting.
+- Outstanding Containers derives both signed position and last movement date from the validated corrected-authoritative projection at the selected cutoff. A correction moved to an earlier `MovementDate` enters the position on that earlier date, and that authoritative activity date supplies `LastMovementDate`; correction bookkeeping dates do not replace it. The report has no direct raw-ledger fallback.
 
 
 ## Outstanding report presentation

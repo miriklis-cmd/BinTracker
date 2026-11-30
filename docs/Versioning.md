@@ -1,6 +1,6 @@
 # Versioning
 
-BinTracker currently uses semantic pre-release version `0.5.0-alpha.25`.
+BinTracker currently uses semantic pre-release version `0.5.0-alpha.26.1`.
 
 ## Single source of truth
 
@@ -9,7 +9,7 @@ The release version is defined in the repository root:
 `Directory.Build.props`
 
 ```xml
-<Version>0.5.0-alpha.25</Version>
+<Version>0.5.0-alpha.26.1</Version>
 ```
 
 The same value is used by:
@@ -125,6 +125,10 @@ Hard rule: **maximum two numeric components after `alpha`** for the new scheme.
 `0.5.0-alpha.24` is the next development increment for the first bounded report simplification. It replaces four identical PDF header/body table-cell styling implementations with one internal helper pair while preserving report layout, columns, data, number formatting, caller-specific null handling and balance calculations. The independently reviewed 1,104-test alpha.23.2 BAT and manifest remain immutable historical evidence for the pre-documentation candidate only. Alpha.24 requires independent review, a fresh exact-candidate canonical BAT and representative rendered-output comparison; it does not close BT-RPT-010 or Communications P4.
 
 `0.5.0-alpha.25` is the next development increment for the unfinished BT-COMM-006-P4 workstream after the separate alpha.24 report-simplification candidate. It adds focused proof, without changing production behavior, that eligible inactive SMS planning persists the inactive template/content, unchanged content retains approval, and a saved customer-status change that selects different SMS template/content requires a fresh SMS approval while preserving the original revision and approval decisions. Email approval remains valid when its content is unchanged, and no attempt or delivery evidence is created. The supplied alpha.24 BAT log reports exit 0, successful audit/security checks, zero build warnings/errors and 1,104 passed with zero failed/skipped, but it contains no candidate manifest and does not independently verify an exact candidate or close BT-RPT-010. Alpha.25 requires independent review and a fresh exact-candidate canonical BAT; Communications P4 remains unfinished.
+
+`0.5.0-alpha.26` is the next development increment for the bounded BT-RPT-010 Outstanding Containers simplification. It removes only that service's direct raw-movement calculation after projection-backed expected results and supported schema16 startup/upgrade behavior were established. Normal startup already registers the transactional operational projection before reports resolve. Old backup loading, schema upgrades, recovery, retained ledger evidence, other reports and their compatibility calculations remain unchanged. Alpha.26 requires independent review and a fresh exact-candidate canonical BAT; BT-RPT-010 and Communications P4 remain unfinished.
+
+`0.5.0-alpha.26.1` is the corrective successor after the alpha.26 canonical BAT exposed two integration-fixture composition regressions: a shared schema17 harness eagerly resolved Outstanding through Daily Print Pack for tests that did not exercise either report, and a Security Batch A throwing projection registered for Outstanding also redirected Daily's permitted post-password-change query. Production behavior remains alpha.26, including removal of the Outstanding raw fallback. Alpha.26 remains failed historical BAT evidence; alpha.26.1 requires independent review and a fresh exact-candidate canonical BAT. BT-RPT-010 and Communications P4 remain unfinished.
 
 Do not create forms such as:
 

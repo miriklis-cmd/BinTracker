@@ -1,6 +1,6 @@
-# BinTracker v0.5.0-alpha.25
+# BinTracker v0.5.0-alpha.26.1
 
-Local development status, 28 November 2026: alpha.25 adds focused proof for the existing Communications planning path: an eligible inactive customer's persisted SMS preview uses the inactive template, unchanged content retains approval, and a saved status change invalidates only the SMS whose template/content changes while preserving historical decisions. No provider attempt or delivery row is created. Four representative alpha.23.2/alpha.24 PDF exports matched pixel-for-pixel at 144 DPI; the supplied alpha.24 BAT log reports 1,104 passed and a clean build/audit, but contains no candidate manifest and therefore does not establish exact-candidate identity or close BT-RPT-010. Communications P4 remains unfinished pending its other acceptance boundaries. See Roadmap/CONTINUATION for exact evidence boundaries.
+Local development status, 30 November 2026: alpha.26.1 corrects only two integration-test composition regressions exposed by the failed alpha.26 canonical BAT. The Outstanding Containers raw-movement fallback remains removed, production source is unchanged from alpha.26, and the required focused integration selection passes 226/226. BT-RPT-010 and Communications P4 remain unfinished pending their broader acceptance boundaries. See Roadmap/CONTINUATION for exact evidence boundaries.
 
 BinTracker is a .NET 8 Windows desktop application for tracking reusable container movements, customer/container balances, operational reporting and audited business activity.
 

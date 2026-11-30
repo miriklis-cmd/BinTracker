@@ -78,7 +78,7 @@ internal interface IOutstandingReportSnapshotParticipant
 internal sealed class OutstandingReportService(
     IDbContextFactory<BinTrackerDbContext> factory,
     ICurrentAccountAuthorization authorization,
-    IOperationalMovementProjectionAuthority? operationalProjection = null)
+    IOperationalMovementProjectionAuthority operationalProjection)
     : IOutstandingReportService, IOutstandingReportSnapshotParticipant
 {
     public async Task<OutstandingReportResult> QueryAsync(
@@ -112,76 +112,35 @@ internal sealed class OutstandingReportService(
         OutstandingReportQuery query, BinTrackerDbContext db, bool inTransaction,
         CancellationToken cancellationToken)
     {
-        List<(int CustomerId, int ContainerTypeId, int Balance, DateOnly LastMovementDate)> totals;
-        if (operationalProjection is null)
-        {
-            // Explicit schema16/no-projection compatibility composition retains
-            // the accepted alpha.8 authority.
-            // A movement dated after AsOfDate must never affect the result.
-            var movementQuery = db.BinMovements
-                .AsNoTracking()
-                .Where(x => x.MovementDate <= query.AsOfDate);
-
-            if (query.ContainerTypeId.HasValue)
+        var scope = OperationalMovementProjectionScope.PositionAsOf(
+            query.AsOfDate, containerTypeId: query.ContainerTypeId);
+        var projected = inTransaction
+            ? await ((ITransactionalOperationalMovementProjectionAuthority)operationalProjection)
+                .QueryInTransactionAsync(db, scope, cancellationToken)
+            : await operationalProjection.QueryAsync(scope, cancellationToken);
+        var lastMovementDates = projected.Activity
+            .GroupBy(x => (x.CustomerId, x.ContainerTypeId))
+            .ToDictionary(
+                x => x.Key,
+                x => x.Max(movement => movement.MovementDate));
+        var totals = projected.Positions
+            .Select(x =>
             {
-                movementQuery = movementQuery.Where(
-                    x => x.ContainerTypeId == query.ContainerTypeId.Value);
-            }
-
-            var rawTotals = await movementQuery
-                .GroupBy(x => new
+                if (!lastMovementDates.TryGetValue(
+                        (x.CustomerId, x.ContainerTypeId),
+                        out var lastMovementDate))
                 {
+                    throw new InvalidOperationException(
+                        "An operational position has no projected activity evidence.");
+                }
+
+                return (
                     x.CustomerId,
-                    x.ContainerTypeId
-                })
-                .Select(g => new
-                {
-                    g.Key.CustomerId,
-                    g.Key.ContainerTypeId,
-                    Balance = g.Sum(x =>
-                        x.MovementType == MovementType.Out
-                            ? (long)x.Quantity
-                            : -(long)x.Quantity),
-                    LastMovementDate = g.Max(x => x.MovementDate)
-                })
-                .ToListAsync(cancellationToken);
-            totals = rawTotals
-                .Select(x => (x.CustomerId, x.ContainerTypeId,
-                    Balance: QuantityMath.ToInt32(x.Balance), x.LastMovementDate))
-                .ToList();
-        }
-        else
-        {
-            var scope = OperationalMovementProjectionScope.PositionAsOf(
-                query.AsOfDate, containerTypeId: query.ContainerTypeId);
-            var projected = inTransaction
-                ? await ((ITransactionalOperationalMovementProjectionAuthority)operationalProjection)
-                    .QueryInTransactionAsync(db, scope, cancellationToken)
-                : await operationalProjection.QueryAsync(scope, cancellationToken);
-            var lastMovementDates = projected.Activity
-                .GroupBy(x => (x.CustomerId, x.ContainerTypeId))
-                .ToDictionary(
-                    x => x.Key,
-                    x => x.Max(movement => movement.MovementDate));
-            totals = projected.Positions
-                .Select(x =>
-                {
-                    if (!lastMovementDates.TryGetValue(
-                            (x.CustomerId, x.ContainerTypeId),
-                            out var lastMovementDate))
-                    {
-                        throw new InvalidOperationException(
-                            "An operational position has no projected activity evidence.");
-                    }
-
-                    return (
-                        x.CustomerId,
-                        x.ContainerTypeId,
-                        Balance: checked((int)x.Quantity),
-                        LastMovementDate: lastMovementDate);
-                })
-                .ToList();
-        }
+                    x.ContainerTypeId,
+                    Balance: checked((int)x.Quantity),
+                    LastMovementDate: lastMovementDate);
+            })
+            .ToList();
 
         if (totals.Count == 0)
         {

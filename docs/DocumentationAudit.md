@@ -1,5 +1,17 @@
 # Documentation Audit Record
 
+## 30 November 2026 — BT-RPT-010-FIX1 alpha.26.1 fixture correction
+
+- Preserved the alpha.26 Outstanding production decision and requirement/status mapping unchanged. The only test changes correct composition: lazy shared-harness report resolution and an Outstanding-local authorization stub that cannot redirect Daily. Communications P4 and the later simplification resume point remain open and separate.
+- Recorded the failed alpha.26 exact-candidate BAT without promotion: manifest `27b5b8b62cf8eb2e7471146a10f0f132af6ce87e6f695ed68e3fbc8c7226b1e9`, exit 1, Unit 322/322, Integration 661/726 with 65 failures, WinForms 58/58, zero skipped, and unchanged before/after candidate identity.
+- Advanced Version/InformationalVersion and current-version surfaces to corrective `0.5.0-alpha.26.1`; AssemblyVersion/FileVersion remain `0.5.0.0`. The exact required focused Integration selection passes 226/226, zero failed/skipped. Acceptance statuses remain unchanged. Independent review and a fresh exact-candidate canonical BAT remain required; no package, Git or release action occurred.
+
+## 29 November 2026 — BT-RPT-010 alpha.26 Outstanding projection-only calculation
+
+- Reconciled the report-only decision through Architecture, Business Rules, Functional Specification, Database, the Requirements register, Roadmap, checklist, debt plan, testing/release/history and operative continuation. The governing result is one Outstanding calculation authority after supported startup; no broader schema16 or other-report compatibility obligation was removed.
+- Preserved the historical alpha.8/schema16 evidence and permanent IDs/statuses. No requirement status, roadmap sequence, Communications P4 scope, schema, migration, retained-data or recovery claim was promoted or rewritten.
+- Advanced Version/InformationalVersion and current-version surfaces to `0.5.0-alpha.26`; AssemblyVersion/FileVersion remain `0.5.0.0`. The focused affected selection passes 41/41, zero failed/skipped, and the solution Release build succeeds with zero warnings/errors. Full canonical BAT, independent review and manual/release acceptance remain distinct and pending.
+
 ## 28 November 2026 — BT-COMM-006-P4 alpha.25 inactive-SMS/status-reapproval proof
 
 - Advanced Version/InformationalVersion to `0.5.0-alpha.25` without changing AssemblyVersion/FileVersion. This is a new candidate-defining Communications proof slice after the separately tested alpha.24 report candidate; prior BAT evidence does not prove alpha.25.
