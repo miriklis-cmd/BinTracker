@@ -11,7 +11,8 @@ namespace BinTracker.Services;
 public sealed record CommunicationRunSummary(
     Guid RunId, CommunicationRunKind Kind, CommunicationRunState State,
     DateOnly BusinessDate, long Revision, int MessageCount, int EligibleCount,
-    int BlockedCount, int SkippedCount, string InitiatedBy, DateTime UpdatedUtc);
+    int BlockedCount, int SkippedCount, string InitiatedBy, DateTime UpdatedUtc,
+    bool CurrentSnapshotAvailable);
 
 public sealed record CommunicationMessageSummary(
     Guid MessageId, int CustomerId, string CustomerCode, string CustomerName,
@@ -124,9 +125,10 @@ internal sealed class CommunicationService(
         var revisions = await db.CommunicationRunRevisions.AsNoTracking()
             .Where(x => runs.Select(r => r.Id).Contains(x.RunId))
             .ToDictionaryAsync(x => new { x.RunId, x.Revision }, cancellationToken);
-        if (runs.Any(run => !revisions.ContainsKey(new { RunId = run.Id, run.Revision })))
-            throw new InvalidOperationException("A communication run references a missing persisted revision.");
-        return runs.Select(run => Summary(run, revisions[new { RunId = run.Id, run.Revision }])).ToArray();
+        await ValidateMissingCurrentSnapshotsAsync(db, runs, revisions.Keys
+            .Select(x => (x.RunId, x.Revision)).ToHashSet(), cancellationToken);
+        return runs.Select(run => Summary(run,
+            revisions.GetValueOrDefault(new { RunId = run.Id, run.Revision }))).ToArray();
     }
 
     public async Task<CommunicationRunDetail> GetRunAsync(Guid runId, CancellationToken cancellationToken = default)
@@ -135,7 +137,12 @@ internal sealed class CommunicationService(
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
         var run = await db.CommunicationRuns.AsNoTracking().SingleAsync(x => x.Id == runId, cancellationToken);
         var revision = await db.CommunicationRunRevisions.AsNoTracking()
-            .SingleAsync(x => x.RunId == runId && x.Revision == run.Revision, cancellationToken);
+            .SingleOrDefaultAsync(x => x.RunId == runId && x.Revision == run.Revision, cancellationToken);
+        if (revision is null)
+        {
+            await ValidateKnownCancelledSnapshotGapAsync(db, run, cancellationToken);
+            return new(Summary(run, null), [], new(null, 0, 0, 0, 0, 0, []));
+        }
         var messages = await ReadMessagesAsync(db, run, cancellationToken);
         var changes = await ReadChangesAsync(db, run, revision, cancellationToken);
         return new(Summary(run, revision), messages, changes);
@@ -515,6 +522,9 @@ internal sealed class CommunicationService(
         var approvals = await db.CommunicationApprovalDecisions.AsNoTracking().ToListAsync(token);
         var approvalBindings = await db.CommunicationMessageApprovalBindings.AsNoTracking().ToListAsync(token);
 
+        await ValidateMissingCurrentSnapshotsAsync(db, runs.Values.ToArray(), runRevisions
+            .Select(x => (x.RunId, x.Revision)).ToHashSet(), token);
+
         var revisionsByRun = runRevisions.ToDictionary(x => (x.RunId, x.Revision));
         foreach (var runRevision in runRevisions)
         {
@@ -755,6 +765,153 @@ internal sealed class CommunicationService(
     private async Task RequireViewerAsync(CancellationToken token) =>
         _ = await authorization.RequireAnyRoleAsync([UserRole.Administrator, UserRole.Operator], token);
 
+    private static async Task ValidateMissingCurrentSnapshotsAsync(
+        BinTrackerDbContext db,
+        IReadOnlyCollection<CommunicationRun> runs,
+        IReadOnlySet<(Guid RunId, long Revision)> availableRevisions,
+        CancellationToken token)
+    {
+        var missing = runs
+            .Where(run => !availableRevisions.Contains((run.Id, run.Revision)))
+            .ToArray();
+        if (missing.Length == 0) return;
+        if (missing.Length != 1)
+            throw new InvalidOperationException("A communication run references a missing persisted revision.");
+        await ValidateKnownCancelledSnapshotGapAsync(db, missing[0], token);
+    }
+
+    private static async Task ValidateKnownCancelledSnapshotGapAsync(
+        BinTrackerDbContext db,
+        CommunicationRun run,
+        CancellationToken token)
+    {
+        const string invalidEvidence =
+            "A communication run references an unexplained or conflicting missing persisted revision.";
+        if (run.State != CommunicationRunState.Cancelled || run.Revision != 3 ||
+            !run.CancelledByUserId.HasValue || string.IsNullOrEmpty(run.CancelledByUsername) ||
+            !run.CancelledByAuthorizationRevision.HasValue || !run.CancelledUtc.HasValue ||
+            run.CancelledUtc > run.UpdatedUtc)
+            throw new InvalidOperationException(invalidEvidence);
+
+        var revisions = await db.CommunicationRunRevisions.AsNoTracking()
+            .Where(x => x.RunId == run.Id).OrderBy(x => x.Revision).ToListAsync(token);
+        if (revisions.Count != 2 || revisions[0].Revision != 1 || revisions[1].Revision != 2)
+            throw new InvalidOperationException(invalidEvidence);
+
+        var messageIds = await db.CommunicationMessages.AsNoTracking()
+            .Where(x => x.RunId == run.Id).Select(x => x.Id).ToListAsync(token);
+        foreach (var revision in revisions)
+        {
+            var rows = await (from message in db.CommunicationMessages.AsNoTracking()
+                              join value in db.CommunicationMessageRevisions.AsNoTracking()
+                                  on message.Id equals value.MessageId
+                              where message.RunId == run.Id && value.RunRevision == revision.Revision
+                              select new { Message = message, Revision = value }).ToListAsync(token);
+            try { ValidateRevisionCounts(revision, rows.Select(x => x.Revision)); }
+            catch (InvalidOperationException) { throw new InvalidOperationException(invalidEvidence); }
+
+            var fingerprint = Fingerprint(rows.OrderBy(x => x.Message.Id).Select(x =>
+                $"{x.Message.Id:N}:{(int)x.Revision.Eligibility}:" +
+                $"{x.Revision.ReasonCode}:{x.Revision.ContentFingerprint}"));
+            if (!StoredFingerprintEquals(fingerprint, revision.SourceFingerprint))
+                throw new InvalidOperationException(invalidEvidence);
+        }
+
+        if (await db.CommunicationMessageRevisions.AsNoTracking().AnyAsync(x =>
+                messageIds.Contains(x.MessageId) && x.RunRevision == run.Revision, token) ||
+            await db.CommunicationMessageBalances.AsNoTracking().AnyAsync(x =>
+                messageIds.Contains(x.MessageId) && x.RunRevision == run.Revision, token) ||
+            await db.CommunicationApprovalDecisions.AsNoTracking().AnyAsync(x =>
+                x.RunId == run.Id && x.RunRevision == run.Revision, token) ||
+            await db.CommunicationActiveCycles.AsNoTracking().AnyAsync(x => x.RunId == run.Id, token) ||
+            await db.CommunicationAttempts.AsNoTracking().AnyAsync(x => messageIds.Contains(x.MessageId), token) ||
+            await db.AuditEvents.AsNoTracking().AnyAsync(x =>
+                x.Action == "COMMUNICATION_CANCELLED_SNAPSHOT_RECOVERED" &&
+                x.EntityType == "CommunicationRun" && x.EntityId == run.Id.ToString(), token))
+            throw new InvalidOperationException(invalidEvidence);
+
+        await ValidateHistoricalApprovalEvidenceAsync(db, run, revisions
+            .Select(x => x.Revision).ToHashSet(), token);
+
+        var receipts = await db.CommunicationCommandReceipts.AsNoTracking()
+            .Where(x => x.RunId == run.Id && x.ResultRevision == run.Revision).ToListAsync(token);
+        var receipt = receipts.Count == 1 ? receipts[0] : null;
+        if (receipt is null || receipt.Kind != CommunicationCommandKind.Cancel ||
+            receipt.ExpectedRevision != 2 || receipt.ResultCode != CommunicationCommandResultCode.Applied ||
+            receipt.ResultApprovalId.HasValue || receipt.ResultPayload is not null ||
+            !StoredFingerprintEquals(Fingerprint("cancel", run.Id, 2L), receipt.RequestFingerprint) ||
+            receipt.ActorUserId != run.CancelledByUserId ||
+            !string.Equals(receipt.ActorUsername, run.CancelledByUsername, StringComparison.Ordinal) ||
+            receipt.ActorAuthorizationRevision != run.CancelledByAuthorizationRevision ||
+            receipt.CreatedUtc != run.UpdatedUtc)
+            throw new InvalidOperationException(invalidEvidence);
+
+        var auditCandidates = await db.AuditEvents.AsNoTracking()
+            .Where(x => x.Action == "COMMUNICATION_RUN_CANCELLED" &&
+                        x.EntityType == "CommunicationRun" && x.Succeeded)
+            .ToListAsync(token);
+        var audits = auditCandidates.Where(x =>
+                Guid.TryParse(x.EntityId, out var id) && id == run.Id &&
+                ReadAuditRevision(x.AfterValues) == run.Revision)
+            .ToArray();
+        if (audits.Length != 1 || audits[0].UserId != run.CancelledByUserId ||
+            !string.Equals(audits[0].Username, run.CancelledByUsername, StringComparison.Ordinal) ||
+            audits[0].TimestampUtc < run.UpdatedUtc)
+            throw new InvalidOperationException(invalidEvidence);
+    }
+
+    private static async Task ValidateHistoricalApprovalEvidenceAsync(
+        BinTrackerDbContext db,
+        CommunicationRun run,
+        IReadOnlySet<long> availableRevisions,
+        CancellationToken token)
+    {
+        const string invalidEvidence =
+            "A communication run references an unexplained or conflicting missing persisted revision.";
+        var approvals = await db.CommunicationApprovalDecisions.AsNoTracking()
+            .Where(x => x.RunId == run.Id).ToListAsync(token);
+        foreach (var approval in approvals)
+        {
+            if (!Enum.IsDefined(approval.Channel) || !availableRevisions.Contains(approval.RunRevision))
+                throw new InvalidOperationException(invalidEvidence);
+            var expected = await (from message in db.CommunicationMessages.AsNoTracking()
+                                  join revision in db.CommunicationMessageRevisions.AsNoTracking()
+                                      on message.Id equals revision.MessageId
+                                  where message.RunId == run.Id &&
+                                        revision.RunRevision == approval.RunRevision &&
+                                        message.Channel == approval.Channel &&
+                                        revision.Eligibility == CommunicationEligibilityState.Eligible
+                                  orderby message.Id
+                                  select new { message.Id, revision.ContentFingerprint })
+                .ToListAsync(token);
+            var bindings = await db.CommunicationMessageApprovalBindings.AsNoTracking()
+                .Where(x => x.ApprovalId == approval.Id).OrderBy(x => x.MessageId).ToListAsync(token);
+            if (expected.Count == 0 || expected.Count != bindings.Count ||
+                !StoredFingerprintEquals(Fingerprint(expected.Select(x =>
+                    $"{x.Id:N}:{x.ContentFingerprint}")), approval.ListFingerprint))
+                throw new InvalidOperationException(invalidEvidence);
+            for (var index = 0; index < expected.Count; index++)
+            {
+                if (expected[index].Id != bindings[index].MessageId ||
+                    !StoredFingerprintEquals(expected[index].ContentFingerprint,
+                        bindings[index].ContentFingerprint))
+                    throw new InvalidOperationException(invalidEvidence);
+            }
+        }
+    }
+
+    private static long? ReadAuditRevision(string? values)
+    {
+        if (string.IsNullOrWhiteSpace(values)) return null;
+        try
+        {
+            using var document = JsonDocument.Parse(values);
+            return document.RootElement.TryGetProperty("Revision", out var revision) &&
+                   revision.TryGetInt64(out var value) ? value : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
     private static async Task RequireCommandAsync(BinTrackerDbContext db, AuthorizedUser actor,
         CommunicationRunKind kind, CommandPurpose purpose, CancellationToken token)
     {
@@ -817,7 +974,7 @@ internal sealed class CommunicationService(
         new(run.Id, run.Kind, run.State, run.BusinessDate, run.Revision,
             revision?.MessageCount ?? 0, revision?.EligibleCount ?? 0,
             revision?.BlockedCount ?? 0, revision?.SkippedCount ?? 0,
-            run.InitiatedByDisplayName, run.UpdatedUtc);
+            run.InitiatedByDisplayName, run.UpdatedUtc, revision is not null);
 
     private static async Task<CommunicationRun> LoadRunForUpdateAsync(BinTrackerDbContext db, Guid id,
         long expectedRevision, CancellationToken token)

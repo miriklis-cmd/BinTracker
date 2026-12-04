@@ -12,9 +12,13 @@ Normal activated whole-root correction safely blocks any current Reversed line. 
 
 BT-SH-001 is fixed in alpha.11: every current report CSV path uses one protected serializer that neutralizes formula-leading text while retaining typed numeric output and established CSV/report ordering. BT-SH-002 is fixed in alpha.12 and BT-SH-003 in alpha.13. Alpha.14 Batch A fixes BT-SH-008/017/018/019/022/028/032; alpha.15 Batch B fixes BT-SH-006/030; alpha.16 Batch C fixes BT-SH-015/016/039/040/044; alpha.17 Batch D fixes BT-SH-038/043; alpha.18 Batch E fixes BT-SH-012/013/014/036/037 while implementing BT-BATCH-012; alpha.19 Batch F fixes BT-SH-027/033/034/035; accepted alpha.20 Batch G fixes BT-SH-005. Alpha.21 Batch H fixes BT-SH-047/048/049/050 through pinned/locked resolution, fail-closed online advisory scanning, SDK security analyzers and verified SHA-256 package manifests. Current totals are 37 `FIXED`, 0 `CONFIRMED-V1`, 0 `REVIEW-V1`, 11 `POST-V1` and 2 `NOT-APPLICABLE`; no Security-register v1 blocker remains, while final release security/reliability review remains pending.
 
-Current release: **v0.5.0-alpha.26.1**
+Current release: **v0.5.0-alpha.27.4**
 
 This file contains current defects/limitations that affect testing or production readiness. Completed history is in `docs/CHANGELOG.md`; future features are in `docs/Roadmap.md`; engineering cleanup is in `TECH-DEBT.md`.
+
+## Communications retained cancellation snapshot blocker — 1 December 2026
+
+One retained Cancelled run references missing current revision 3 while saved revisions 1 and 2 and matching successful 2→3 cancellation receipt/audit evidence remain. Schema19 cannot independently prove revision 2's original balance rows: the historical content-fingerprint call did not enumerate the balance input, Email prose omits credits and matching channel copies or current state are not independent evidence. Alpha.27.1 therefore permits only this exact shape to open read-only: revision 3 remains current and is explicitly unavailable, while intact historical revisions retain their exact identities. No repair entry point or reconstructed target exists; active, unexplained and conflicting shapes still fail closed.
 
 Alpha.9.4 passed the operator-run canonical 800/800 gate and the first controlled exact-copy retained schema16-to17 rehearsal. Protected Batch #30 then passed reversed-line presentation, Cancel no-write, RemainReversed no-write, Restore generation/evidence, Movement History and native detail, but failed continuation into whole-root correction because the post-Restore root-only preview had no physical anchor. Alpha.9.5 implemented FIX6 and its core Windows continuation passed. Alpha.9.6 passed the canonical 811/811 gate, a fresh controlled exact-copy migration rehearsal, bounded FIX7-A/B/C plus FIX6 regression smoke and a later successful original-anchor correction/refresh smoke. Subsequent bounded Items 2–8 completed the Task20 acceptance inventory.
 

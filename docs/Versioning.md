@@ -1,6 +1,6 @@
 # Versioning
 
-BinTracker currently uses semantic pre-release version `0.5.0-alpha.26.1`.
+BinTracker currently uses semantic pre-release version `0.5.0-alpha.27.4`.
 
 ## Single source of truth
 
@@ -9,7 +9,7 @@ The release version is defined in the repository root:
 `Directory.Build.props`
 
 ```xml
-<Version>0.5.0-alpha.26.1</Version>
+<Version>0.5.0-alpha.27.4</Version>
 ```
 
 The same value is used by:
@@ -128,7 +128,17 @@ Hard rule: **maximum two numeric components after `alpha`** for the new scheme.
 
 `0.5.0-alpha.26` is the next development increment for the bounded BT-RPT-010 Outstanding Containers simplification. It removes only that service's direct raw-movement calculation after projection-backed expected results and supported schema16 startup/upgrade behavior were established. Normal startup already registers the transactional operational projection before reports resolve. Old backup loading, schema upgrades, recovery, retained ledger evidence, other reports and their compatibility calculations remain unchanged. Alpha.26 requires independent review and a fresh exact-candidate canonical BAT; BT-RPT-010 and Communications P4 remain unfinished.
 
-`0.5.0-alpha.26.1` is the corrective successor after the alpha.26 canonical BAT exposed two integration-fixture composition regressions: a shared schema17 harness eagerly resolved Outstanding through Daily Print Pack for tests that did not exercise either report, and a Security Batch A throwing projection registered for Outstanding also redirected Daily's permitted post-password-change query. Production behavior remains alpha.26, including removal of the Outstanding raw fallback. Alpha.26 remains failed historical BAT evidence; alpha.26.1 requires independent review and a fresh exact-candidate canonical BAT. BT-RPT-010 and Communications P4 remain unfinished.
+`0.5.0-alpha.26.1` is the corrective successor after the alpha.26 canonical BAT exposed two integration-fixture composition regressions: a shared schema17 harness eagerly resolved Outstanding through Daily Print Pack for tests that did not exercise either report, and a Security Batch A throwing projection registered for Outstanding also redirected Daily's permitted post-password-change query. Production behavior remains alpha.26, including removal of the Outstanding raw fallback. Alpha.26 remains failed historical BAT evidence. Alpha.26.1 subsequently passed independent review and the exact-candidate canonical BAT with 1,106 tests, zero failed/skipped and zero build warnings/errors; it is published as `a397f5c`. BT-RPT-010 and Communications P4 remain unfinished.
+
+`0.5.0-alpha.27` is the next development increment for the unfinished BT-COMM-006-P4 planning/review workstream after published alpha.26.1. It changes no production behavior. Focused coverage proves the persisted Friday 1 pm/Scheduled-with-approval defaults and, through the existing caller-supplied business-date/cycle path, an inclusive Friday projection cutoff, durable review-required revision, explicit scheduled approval and zero attempt/delivery writes. The saved time/timezone still does not calculate an occurrence; the specification leaves precise execution-time/DST/missed-start and background authentication to the later worker design. Alpha.27 requires independent review and a fresh exact-candidate canonical BAT; Communications P4 remains unfinished.
+
+`0.5.0-alpha.27.1` is the corrective successor after the exact alpha.27 candidate passed 1,107 tests at manifest `bb6e724e2126964cd8833b03c7ab7a8c3ec87efbb43cb2780325c7b902a332a7`, then the retained schema19 backup exposed one historical alpha.23 cancellation whose run advanced from revision 2 to 3 without the copied revision-3 snapshot. Independent review found schema19 cannot prove the exact source balances: the historical content-fingerprint call did not bind the balance enumerable, so credits, quantities and snapshot names lack independent original evidence. Alpha.27.1 therefore adds only read-only handling of the verified shape: stored Cancelled revision 3 remains current and explicitly unavailable, intact historical revisions keep their identities, and no write recovery exists. Active, unexplained and conflicting evidence remains fail closed. Alpha.27 remains immutable historical BAT evidence; alpha.27.1 requires independent review and a fresh exact-candidate canonical BAT.
+
+`0.5.0-alpha.27.2` is the corrective successor after alpha.27.1 passed its exact-candidate canonical BAT with 1,112 tests and Windows smoke exposed bounded Communications presentation defects. It adjusts Reminder Runs/message widths and order, displays the stored run revision, stacks full UTC timestamps in History/Needs Attention and presents persisted eligibility reasons in plain language while retaining raw diagnostic codes. Stored reasons, eligibility, approval, audit, delivery behavior and alpha.27.1 read-only unavailable-snapshot semantics are unchanged. The reported taskbar icon failure did not reproduce on renewed exact-Debug direct launch, so icon/startup code and approved artwork remain unchanged. Alpha.27.1 remains immutable historical BAT evidence; alpha.27.2 requires independent review and a fresh exact-candidate canonical BAT.
+
+`0.5.0-alpha.27.3` is the corrective successor after alpha.27.2's exact 22-path candidate passed 1,113 tests and live smoke showed remaining History/Needs Attention display defects. It increases only the shared review-grid Prepared/Run/Channel allocation and timestamp row height, then normalizes existing persisted body separators only for the Windows preview control. Stored content, fingerprints, approvals, revision identity and service/data behavior remain unchanged. Alpha.27.2 remains immutable historical BAT evidence; alpha.27.3 requires independent review, renewed Windows/DPI smoke and a fresh exact-candidate canonical BAT.
+
+`0.5.0-alpha.27.4` is the corrective successor after alpha.27.3 live smoke proved the wider columns and preview line breaks but showed its fixed 48-pixel timestamp row still clipped the second line at 150%. It replaces only that fixed sizing with WinForms preferred-size measurement of populated rows at the effective font/DPI and reapplies it after reload or relevant layout changes. Alpha.27.3 remains immutable smoke evidence; alpha.27.4 requires independent review, renewed Windows/DPI smoke and a fresh exact-candidate canonical BAT.
 
 Do not create forms such as:
 

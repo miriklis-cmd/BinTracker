@@ -10,6 +10,137 @@ namespace BinTracker.IntegrationTests;
 public sealed class CommunicationsPlanningTests
 {
     [Fact]
+    public async Task Verified_cancelled_revision_three_gap_opens_read_only_without_substituting_revision_two()
+    {
+        await using var fixture = await ReadyFixtureAsync(includeCredit: true);
+        var (admin, _, _, _) = await SeedActorsAndPlanningDataAsync(fixture);
+        await using var provider = Provider(fixture.Database.ConnectionString, admin);
+        var service = provider.GetRequiredService<ICommunicationService>();
+        var prepared = await service.PrepareAsync(new(Guid.NewGuid(), CommunicationRunKind.Manual,
+            Task20Fixture.Today, "business-main", $"manual:{Guid.NewGuid():N}"));
+        var revisionOneDetail = await service.GetRunAsync(prepared.RunId);
+        var revisionOnePreview = await service.GetPreviewAsync(new(
+            prepared.RunId, prepared.Revision,
+            revisionOneDetail.Messages.First(x => x.Channel == CommunicationChannel.Email).MessageId));
+        _ = await AddCustomerAsync(fixture, "ADDED-AFTER-REV1", CustomerType.Account);
+        var refreshed = await service.RefreshAsync(new(Guid.NewGuid(), prepared.RunId, prepared.Revision));
+        var revisionTwoDetail = await service.GetRunAsync(prepared.RunId);
+        Assert.Equal(revisionOneDetail.Run.MessageCount + 2, revisionTwoDetail.Run.MessageCount);
+        Assert.Equal(revisionOneDetail.Messages.Count + 2, revisionTwoDetail.Messages.Count);
+        var approval = await service.ApproveAsync(new(
+            Guid.NewGuid(), prepared.RunId, refreshed.Revision, CommunicationChannel.Email));
+        var revisionTwoPreview = await service.GetPreviewAsync(new(
+            prepared.RunId, refreshed.Revision,
+            revisionTwoDetail.Messages.First(x => x.MessageId == revisionOnePreview.MessageId).MessageId));
+        var cancelled = await service.CancelAsync(new(
+            Guid.NewGuid(), prepared.RunId, refreshed.Revision));
+        Assert.Equal(3, cancelled.Revision);
+        await RemoveSnapshotAsync(fixture, prepared.RunId, cancelled.Revision);
+
+        await using var observer = await ContextAsync(fixture);
+        await observer.Database.OpenConnectionAsync();
+        var dataVersionBefore = await DataVersionAsync(observer);
+
+        var summary = Assert.Single(await service.GetRunsAsync(), x => x.RunId == prepared.RunId);
+        Assert.Equal(CommunicationRunState.Cancelled, summary.State);
+        Assert.Equal(3, summary.Revision);
+        Assert.False(summary.CurrentSnapshotAvailable);
+        Assert.Equal((0, 0, 0, 0),
+            (summary.MessageCount, summary.EligibleCount, summary.BlockedCount, summary.SkippedCount));
+
+        var detail = await service.GetRunAsync(prepared.RunId);
+        Assert.Equal(3, detail.Run.Revision);
+        Assert.False(detail.Run.CurrentSnapshotAvailable);
+        Assert.Empty(detail.Messages);
+        Assert.Empty(detail.Changes.Items);
+
+        var history = await service.GetHistoryAsync();
+        Assert.DoesNotContain(history, x => x.Identity.RunId == prepared.RunId && x.Identity.RunRevision == 3);
+        Assert.Contains(history, x => x.Identity.RunId == prepared.RunId && x.Identity.RunRevision == 1);
+        Assert.Contains(history, x => x.Identity.RunId == prepared.RunId &&
+            x.Identity.RunRevision == 2 && x.State == CommunicationRecordState.ApprovedForRevision);
+        _ = await service.GetNeedsAttentionAsync();
+        var preservedRevisionOne = await service.GetPreviewAsync(new(
+            revisionOnePreview.RunId, revisionOnePreview.RunRevision, revisionOnePreview.MessageId));
+        var preserved = await service.GetPreviewAsync(new(
+            revisionTwoPreview.RunId, revisionTwoPreview.RunRevision, revisionTwoPreview.MessageId));
+        Assert.Equal(revisionOnePreview.ContentFingerprint, preservedRevisionOne.ContentFingerprint);
+        Assert.Equal(revisionOnePreview.Body, preservedRevisionOne.Body);
+        Assert.Equal(revisionOnePreview.Balances, preservedRevisionOne.Balances);
+        Assert.Equal(CommunicationRunState.Cancelled, preserved.RunState);
+        Assert.Equal(revisionTwoPreview.RunRevision, preserved.RunRevision);
+        Assert.Equal(revisionTwoPreview.MessageId, preserved.MessageId);
+        Assert.Equal(revisionTwoPreview.ContentFingerprint, preserved.ContentFingerprint);
+        Assert.Equal(revisionTwoPreview.Body, preserved.Body);
+        Assert.Equal(revisionTwoPreview.Balances, preserved.Balances);
+        Assert.Equal(refreshed.Revision,
+            (await observer.CommunicationApprovalDecisions.SingleAsync(x => x.Id == approval.ApprovalId)).RunRevision);
+        Assert.Equal(dataVersionBefore, await DataVersionAsync(observer));
+        Assert.Equal(0, await observer.CommunicationRunRevisions.CountAsync(x =>
+            x.RunId == prepared.RunId && x.Revision == 3));
+    }
+
+    [Fact]
+    public async Task Verified_cancelled_gap_does_not_make_valid_runs_unusable()
+    {
+        await using var fixture = await ReadyFixtureAsync();
+        var (admin, _, _, _) = await SeedActorsAndPlanningDataAsync(fixture);
+        await using var provider = Provider(fixture.Database.ConnectionString, admin);
+        var service = provider.GetRequiredService<ICommunicationService>();
+        var damaged = await service.PrepareAsync(new(Guid.NewGuid(), CommunicationRunKind.Manual,
+            Task20Fixture.Today, "business-main", $"manual:{Guid.NewGuid():N}"));
+        var refreshed = await service.RefreshAsync(new(Guid.NewGuid(), damaged.RunId, damaged.Revision));
+        var cancelled = await service.CancelAsync(new(Guid.NewGuid(), damaged.RunId, refreshed.Revision));
+        await RemoveSnapshotAsync(fixture, damaged.RunId, cancelled.Revision);
+        var valid = await service.PrepareAsync(new(Guid.NewGuid(), CommunicationRunKind.Manual,
+            Task20Fixture.Today, "business-secondary", $"manual:{Guid.NewGuid():N}"));
+
+        var runs = await service.GetRunsAsync();
+        Assert.False(Assert.Single(runs, x => x.RunId == damaged.RunId).CurrentSnapshotAvailable);
+        Assert.True(Assert.Single(runs, x => x.RunId == valid.RunId).CurrentSnapshotAvailable);
+        var validDetail = await service.GetRunAsync(valid.RunId);
+        Assert.NotEmpty(validDetail.Messages);
+        Assert.True(validDetail.Run.CurrentSnapshotAvailable);
+    }
+
+    [Fact]
+    public async Task Unexplained_missing_current_revision_still_fails_closed_on_every_load_path()
+    {
+        await using var fixture = await ReadyFixtureAsync();
+        var (admin, _, _, _) = await SeedActorsAndPlanningDataAsync(fixture);
+        await using var provider = Provider(fixture.Database.ConnectionString, admin);
+        var service = provider.GetRequiredService<ICommunicationService>();
+        var prepared = await service.PrepareAsync(new(Guid.NewGuid(), CommunicationRunKind.Manual,
+            Task20Fixture.Today, "business-main", $"manual:{Guid.NewGuid():N}"));
+        await RemoveSnapshotAsync(fixture, prepared.RunId, prepared.Revision);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.GetRunsAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.GetRunAsync(prepared.RunId));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.GetHistoryAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.GetNeedsAttentionAsync());
+    }
+
+    [Fact]
+    public async Task Conflicting_cancel_receipt_does_not_enable_the_read_only_exception()
+    {
+        await using var fixture = await ReadyFixtureAsync();
+        var (admin, _, _, _) = await SeedActorsAndPlanningDataAsync(fixture);
+        await using var provider = Provider(fixture.Database.ConnectionString, admin);
+        var service = provider.GetRequiredService<ICommunicationService>();
+        var prepared = await service.PrepareAsync(new(Guid.NewGuid(), CommunicationRunKind.Manual,
+            Task20Fixture.Today, "business-main", $"manual:{Guid.NewGuid():N}"));
+        var refreshed = await service.RefreshAsync(new(Guid.NewGuid(), prepared.RunId, prepared.Revision));
+        var cancelled = await service.CancelAsync(new(Guid.NewGuid(), prepared.RunId, refreshed.Revision));
+        await RemoveSnapshotAsync(fixture, prepared.RunId, cancelled.Revision);
+        await MutateAsync(fixture, db => db.CommunicationCommandReceipts
+            .Where(x => x.RunId == prepared.RunId && x.ResultRevision == cancelled.Revision)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.ActorUsername, "conflicting-actor")));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.GetRunsAsync());
+        Assert.Contains("conflicting", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task One_off_uses_saved_data_exact_review_identity_and_never_dispatches()
     {
         await using var fixture = await ReadyFixtureAsync(includeCredit: true);
@@ -224,6 +355,48 @@ public sealed class CommunicationsPlanningTests
         var manualB = await service.PrepareAsync(new(Guid.NewGuid(), CommunicationRunKind.Manual,
             Task20Fixture.Today, scope, $"manual:{Guid.NewGuid():N}"));
         Assert.NotEqual(manualA.RunId, manualB.RunId);
+    }
+
+    [Fact]
+    public async Task Scheduled_approval_review_uses_explicit_inclusive_Friday_cutoff_and_default_settings()
+    {
+        await using var fixture = await ReadyFixtureAsync();
+        var (admin, _, _, _) = await SeedActorsAndPlanningDataAsync(fixture);
+        var friday = new DateOnly(2026, 9, 4);
+        await fixture.Movements.SaveSingleAsync(fixture.Single(7, friday));
+
+        await using var provider = Provider(fixture.Database.ConnectionString, admin);
+        var settings = await provider.GetRequiredService<ICommunicationSettingsService>().GetAsync();
+        Assert.Equal(CommunicationMode.ScheduledApproval, settings.Mode);
+        Assert.Equal(DayOfWeek.Friday, settings.ScheduleDay);
+        Assert.Equal(new TimeOnly(13, 0), settings.ScheduleLocalTime);
+        Assert.Equal("Australia/Melbourne", settings.TimeZoneId);
+
+        var service = provider.GetRequiredService<ICommunicationService>();
+        var prepared = await service.PrepareAsync(new(Guid.NewGuid(), CommunicationRunKind.Scheduled,
+            friday, "weekly-main", "scheduled:2026-09-04"));
+        var review = await service.GetRunAsync(prepared.RunId);
+        Assert.Equal(CommunicationRunKind.Scheduled, review.Run.Kind);
+        Assert.Equal(CommunicationRunState.ReviewRequired, review.Run.State);
+        Assert.Equal(friday, review.Run.BusinessDate);
+        var email = Assert.Single(review.Messages, x => x.CustomerId == fixture.CustomerId &&
+            x.Channel == CommunicationChannel.Email);
+        Assert.Equal(7, Assert.Single(email.Balances).Quantity);
+        Assert.False(email.HasCurrentlyValidApproval);
+
+        var approved = await service.ApproveAsync(new(Guid.NewGuid(), prepared.RunId,
+            prepared.Revision, CommunicationChannel.Email));
+        Assert.NotNull(approved.ApprovalId);
+        var afterApproval = await service.GetRunAsync(prepared.RunId);
+        Assert.Equal(CommunicationRunState.Approved, afterApproval.Run.State);
+        Assert.True(Assert.Single(afterApproval.Messages, x => x.MessageId == email.MessageId)
+            .HasCurrentlyValidApproval);
+
+        await using var verify = await ContextAsync(fixture);
+        Assert.Equal(1, await verify.CommunicationRunRevisions.CountAsync(x => x.RunId == prepared.RunId));
+        Assert.Equal(1, await verify.CommunicationApprovalDecisions.CountAsync(x => x.RunId == prepared.RunId));
+        Assert.Equal(0, await verify.CommunicationAttempts.CountAsync());
+        Assert.Equal(0, await verify.ReminderDeliveries.CountAsync());
     }
 
     [Fact]
@@ -865,6 +1038,30 @@ public sealed class CommunicationsPlanningTests
     {
         await using var db = await ContextAsync(fixture);
         await mutation(db);
+    }
+
+    private static async Task RemoveSnapshotAsync(
+        Task20Fixture fixture, Guid runId, long revision)
+    {
+        await using var db = await ContextAsync(fixture);
+        var messageIds = await db.CommunicationMessages.Where(x => x.RunId == runId)
+            .Select(x => x.Id).ToListAsync();
+        await db.CommunicationMessageBalances
+            .Where(x => messageIds.Contains(x.MessageId) && x.RunRevision == revision)
+            .ExecuteDeleteAsync();
+        await db.CommunicationMessageRevisions
+            .Where(x => messageIds.Contains(x.MessageId) && x.RunRevision == revision)
+            .ExecuteDeleteAsync();
+        await db.CommunicationRunRevisions
+            .Where(x => x.RunId == runId && x.Revision == revision)
+            .ExecuteDeleteAsync();
+    }
+
+    private static async Task<long> DataVersionAsync(BinTrackerDbContext db)
+    {
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = "PRAGMA data_version";
+        return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
 
     private static async Task<int> AddCustomerAsync(Task20Fixture fixture, string code, CustomerType type,

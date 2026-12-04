@@ -1,10 +1,41 @@
 # BinTracker Current Release Notes
 
+## v0.5.0-alpha.27.4
+
+- Replaces the live-clipped fixed 48-pixel History/Needs Attention row with a compact height calculated from the formatted Prepared cell and row preferred sizes at the effective font/DPI.
+- Reapplies sizing to populated rows after reload and when handle/font/Prepared-width changes require a new measurement. Existing widths, typed sorting and preview line rendering are unchanged.
+- Alpha.27.3 live smoke passed its wider columns and email-preview separators but failed timestamp row height. Independent review, renewed 1920×1080/150% smoke and a fresh exact-candidate BAT remain required.
+
+## Historical v0.5.0-alpha.27.3
+
+- Corrects the remaining live History and Needs Attention clipping with full Prepared/Run/Channel widths and a 48-pixel two-line UTC timestamp row while retaining typed sorting and manual resizing.
+- Displays persisted email preview bodies with their existing separators and blank lines in the Windows text control. Stored body bytes/text, fingerprint, approval binding and revision identity are unchanged; separator-free bodies remain verbatim.
+- Alpha.27.2's exact 22-path candidate passed 1,113 tests before this correction. Independent review, a fresh exact-candidate BAT and renewed 1920×1080/150% operator acceptance remain required.
+
+## Historical v0.5.0-alpha.27.2
+
+- Applies Jack's alpha.27.1 Communications smoke corrections without changing planning, approval, audit, delivery or retained unavailable-snapshot semantics.
+- Reminder Runs now exposes stored revision and uses the operator-adjusted upper/lower grid widths; History and Needs Attention use a narrow two-line UTC timestamp with seconds and rebalanced Customer/State/Reason/Destination space.
+- Plain-language skipped/blocked/held reason wording is shared across the three review surfaces, with raw reason codes retained in tooltips and persisted preview detail.
+- The alpha.27.1 exact candidate passed 1,112 tests. The running taskbar icon now reproduces correctly from the exact Debug executable; icon frames, approved artwork and startup/icon code are unchanged. Fresh alpha.27.2 review, canonical BAT and 1920×1080/150% operator acceptance remain required.
+
+## Historical v0.5.0-alpha.27.1
+
+- Handles the single verified retained historical cancellation shape read-only. Reminder Runs preserves `Cancelled` revision 3 and explicitly reports the current snapshot unavailable; current counts, approval, preview and actions are unavailable.
+- Preserves intact revision-1/2 History and Needs Attention evidence under exact compound identities, including when a normal refresh adds later customer/message IDs. Each saved revision validates its own counts/fingerprint; revision 2 is never substituted for revision 3, and the read path writes nothing.
+- Removes the proposed recovery service and Developer Database Tools entry point. Active, unexplained or conflicting missing-current-revision evidence still fails closed. The schema19 fingerprint limitation remains recorded; independent review and a fresh exact-candidate canonical BAT remain required.
+
+## v0.5.0-alpha.27
+
+- Adds focused proof over the existing Communications planning path without changing production behavior: the saved defaults are Scheduled with approval, Friday at 1 pm in `Australia/Melbourne`.
+- Proves an explicitly supplied Friday business-date cutoff includes Friday-dated corrected activity and excludes Saturday activity, persists a review-required scheduled run/revision, requires explicit approval and creates no provider attempt or legacy delivery row.
+- Does not claim that saved schedule settings trigger an occurrence. The public planning request still receives `BusinessDate` and `CycleKey` from its caller, while precise execution-time, DST/missed-start and background-authentication semantics remain intentionally unsettled for later worker design. The Communications planning class passes 17/17; independent review and a fresh exact-candidate canonical BAT remain required.
+
 ## v0.5.0-alpha.26.1
 
 - Corrects only the two integration-fixture composition regressions exposed by the failed alpha.26 canonical BAT; production source and report behavior are unchanged from alpha.26.
 - Keeps actual Outstanding and Daily Print Pack coverage on the supported projection-backed composition while allowing unrelated legacy-composition tests to reach their original assertions. The Security Batch A authorization fixture no longer lets its Outstanding-only throwing projection redirect Daily.
-- The required focused selection passes 226/226 with zero failed/skipped. The Outstanding raw fallback remains removed, acceptance statuses remain unchanged, and independent review plus the full canonical BAT are still required.
+- The required focused selection passed 226/226 with zero failed/skipped. The Outstanding raw fallback remains removed and acceptance statuses remain unchanged. Independent review and the exact-candidate canonical BAT later passed with 1,106 tests; the published checkpoint is `a397f5c`.
 
 ## v0.5.0-alpha.26
 

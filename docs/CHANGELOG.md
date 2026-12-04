@@ -1,8 +1,40 @@
+## v0.5.0-alpha.27.4 (3 December 2026)
+
+- Removed the fixed 48-pixel History/Needs Attention timestamp-row height that clipped alpha.27.3's second Prepared line at 150% scaling.
+- Sized every populated review row from the greater of its WinForms preferred row height and formatted Prepared-cell preferred height, including initial handle/font/width changes and list reloads.
+- Replaced the stale exact-height contract with populated pre/post-reload preferred-size checks in both tabs. Existing column widths, typed sorting, preview formatting and service/data behavior are unchanged.
+
+## v0.5.0-alpha.27.3 (3 December 2026)
+
+- Corrected the shared History/Needs Attention grid after live alpha.27.2 smoke: Prepared/Run/Channel now receive 155/120/95 effective pixels, timestamp rows receive 48 pixels for exactly two lines and flexible Reason yields space first.
+- Normalized existing CRLF/LF/CR separators only for lower-preview Windows rendering, preserving blank lines, separator-free bodies and every persisted communication identity/content field.
+- Added focused contracts for both review grids, full Manual/Scheduled labels, typed chronological sorting and both multiline/verbatim preview bodies. Alpha.27.2's 1,113-test BAT remains historical; alpha.27.3 requires a fresh exact-candidate gate.
+
+## v0.5.0-alpha.27.2 (2 December 2026)
+
+- Corrected Communications widths/order from the alpha.27.1 1920×1080/150% smoke: Reminder Runs now shows a compact persisted current revision, preserves flexible Issues/Reason space and gives the fixed operational fields the operator-adjusted widths.
+- History and Needs Attention retain one typed record per row while formatting Prepared UTC as date plus full time-with-seconds on two lines. Their shared grid keeps typed timestamp sorting, manual resizing and full clipped-value access.
+- Added one presentation-only reason formatter across current runs, History, Needs Attention and persisted preview diagnostics. Skipped, blocked and held states remain distinct; raw stored codes remain available without changing stored reasons, eligibility, approval, audit or delivery behavior.
+- Investigated the reported generic running taskbar icon against the exact alpha.27.1 Debug executable and a disposable database. The icon file has nine 32-bit 16–256 px frames and login publishes the branded window icon; renewed direct/operator launch shows the correct taskbar icon, so approved artwork and startup/icon code are unchanged.
+- Alpha.27.1's exact candidate passed the canonical BAT with 1,112 tests before these candidate-defining corrections. Alpha.27.2 requires independent review, a fresh exact-candidate BAT and renewed Windows/DPI acceptance.
+
+## v0.5.0-alpha.27.1 (1 December 2026)
+
+- Diagnosed the one retained pre-alpha.23.1 cancellation snapshot gap and retained the finding that schema19 cannot independently prove the original balances because the historical content-fingerprint call did not bind the balance enumerable.
+- Added a narrow read-only exception for exactly one Cancelled run at stored revision 3 with saved revisions 1/2 and matching successful 2→3 cancellation receipt/audit evidence. The current snapshot, counts, approval, preview and actions are explicitly unavailable; intact historical revision previews/approvals remain available and revision 2 is never substituted.
+- Removed the proposed recovery service and Developer Database Tools entry point. An independent-review correction makes each saved revision validate its own counts/fingerprint rather than all run message IDs; the strengthened add-customer-between-revisions fixture preserves both historical previews without writes while active, unexplained and conflicting missing-revision evidence remains fail closed. Alpha.27's exact 1,107-test BAT remains historical evidence; independent review and a fresh gate are required.
+
+## v0.5.0-alpha.27 (1 December 2026)
+
+- Added one focused Communications regression over the existing persisted planning/review path. It proves the saved Friday 1 pm/Scheduled-with-approval defaults, an explicit inclusive Friday business-date cutoff, durable review and explicit scheduled approval, with no attempt/delivery writes.
+- Production code, schema and public contracts are unchanged. The direct planning contract still takes caller-supplied business date/cycle identity; configured-time occurrence, DST/missed-start behavior and background authentication remain later unsettled worker decisions and are not inferred by this proof.
+- Advanced Version/InformationalVersion to alpha.27; AssemblyVersion/FileVersion remain `0.5.0.0`. The complete Communications planning class passes 17/17 with zero failed/skipped. Independent review and a fresh exact-candidate canonical BAT remain required; no acceptance/status promotion is claimed.
+
 ## v0.5.0-alpha.26.1 (30 November 2026)
 
 - Corrected two Integration fixture-composition regressions exposed by the failed alpha.26 canonical BAT. The shared schema17 harness no longer eagerly resolves Daily Print Pack/Outstanding for unrelated tests, and Security Batch A's throwing projection is scoped to Outstanding rather than globally redirecting Daily.
 - Preserved the Outstanding projection-only production implementation, exact report assertions, schema16 migration/recovery coverage, authorization behavior and Communications P4 resume point. No production source changed in this correction.
-- The required focused selection passes 226/226 with zero failed/skipped. Alpha.26 remains failed historical BAT evidence; alpha.26.1 requires independent review and a fresh canonical BAT.
+- The required focused selection passed 226/226 with zero failed/skipped. Alpha.26 remains failed historical BAT evidence. Alpha.26.1 subsequently passed independent review and its exact-candidate canonical BAT with 1,106 tests, then was committed/pushed as `a397f5c`.
 
 ## v0.5.0-alpha.26 (29 November 2026)
 

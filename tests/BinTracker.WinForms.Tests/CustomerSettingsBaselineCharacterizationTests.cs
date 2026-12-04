@@ -676,7 +676,7 @@ public sealed class CustomerSettingsBaselineCharacterizationTests
         public Task<CommunicationRunDetail> GetRunAsync(Guid runId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new CommunicationRunDetail(
                 new(RunId, CommunicationRunKind.OneOff, CommunicationRunState.ReviewRequired,
-                    new DateOnly(2026, 11, 20), Revision, 1, 1, 0, 0, "Operator", DateTime.UtcNow),
+                    new DateOnly(2026, 11, 20), Revision, 1, 1, 0, 0, "Operator", DateTime.UtcNow, true),
                 [new(MessageId, 7, "C007", "Saved customer", CommunicationChannel.Email,
                     CommunicationEligibilityState.Eligible, null, "saved@example.test", new string('A', 64),
                     false, Preview.Balances)],
