@@ -1,3 +1,11 @@
+## v0.5.0-alpha.28 (4 December 2026)
+
+- Added the Excel Import Review **Resolve issues** workflow for exact-existing type mismatches, safe cross-sheet selection, dependent unresolved rows and verified missing B/Fwd values.
+- Bound repair decisions to the execution fingerprint and live transactional re-planning; stored verified value/reason/source provenance even when deliberate zero generates no opening-adjustment movement.
+- Added exact KAY (177 of 178 balance rows ready), combined multi-issue/unsafe-source and SQLite verified-zero regressions. Windows/operator acceptance and the canonical BAT remain pending.
+- FIX1 binds type repair to the exact live ID/saved type across reconciliation, replacement comparison and execution; validates source selection before filtering; and restores the pre-alpha.28 fingerprint for requests without issue resolutions while fingerprinting non-empty repairs.
+- FIX2 consumes included populated duplicates one-to-one and retains all rows when matching exclusions exceed them. Step 3 now shows stale type repairs, clears them explicitly and discards their old ordinary confirmation so the live match must be reconfirmed.
+
 ## v0.5.0-alpha.27.4 (3 December 2026)
 
 - Removed the fixed 48-pixel History/Needs Attention timestamp-row height that clipped alpha.27.3's second Prepared line at 150% scaling.

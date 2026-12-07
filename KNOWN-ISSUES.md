@@ -12,7 +12,7 @@ Normal activated whole-root correction safely blocks any current Reversed line. 
 
 BT-SH-001 is fixed in alpha.11: every current report CSV path uses one protected serializer that neutralizes formula-leading text while retaining typed numeric output and established CSV/report ordering. BT-SH-002 is fixed in alpha.12 and BT-SH-003 in alpha.13. Alpha.14 Batch A fixes BT-SH-008/017/018/019/022/028/032; alpha.15 Batch B fixes BT-SH-006/030; alpha.16 Batch C fixes BT-SH-015/016/039/040/044; alpha.17 Batch D fixes BT-SH-038/043; alpha.18 Batch E fixes BT-SH-012/013/014/036/037 while implementing BT-BATCH-012; alpha.19 Batch F fixes BT-SH-027/033/034/035; accepted alpha.20 Batch G fixes BT-SH-005. Alpha.21 Batch H fixes BT-SH-047/048/049/050 through pinned/locked resolution, fail-closed online advisory scanning, SDK security analyzers and verified SHA-256 package manifests. Current totals are 37 `FIXED`, 0 `CONFIRMED-V1`, 0 `REVIEW-V1`, 11 `POST-V1` and 2 `NOT-APPLICABLE`; no Security-register v1 blocker remains, while final release security/reliability review remains pending.
 
-Current release: **v0.5.0-alpha.27.4**
+Current release: **v0.5.0-alpha.28**
 
 This file contains current defects/limitations that affect testing or production readiness. Completed history is in `docs/CHANGELOG.md`; future features are in `docs/Roadmap.md`; engineering cleanup is in `TECH-DEBT.md`.
 
@@ -30,11 +30,11 @@ The alpha.9.1 Windows P4 smoke reached the Resolve Reversed Batch Lines dialog a
 
 The alpha.9.2 canonical gate passed 795/795 automated tests with zero failures/skips and the expanded disposable Windows smoke proved the end-to-end Restore/RemainReversed and subsequent correction lineage listed in Testing. It then exposed that `Correct Entire Batch` rejected a valid lineage-native physical output because presentation compared that evidence batch with immutable original `RootMovementBatchId`. It also showed restoration as `Reversal` in Movement History and benefited from a larger disposition-dialog default. This is historical checkpoint evidence: BT-20-FIX4 corrected those items in alpha.9.3 at source/automated level, and later bounded Task20 Windows acceptance completed on alpha.9.10. The retained database, protected Batch #30 and preserved smoke database were not accessed or mutated during FIX4.
 
-## Import Review acceptance blocker — 24 November 2026
+## Import Review Windows acceptance pending — alpha.28
 
-Review can report Cash/Account Source-sheet conflicts (for example JOP present on both source sheets), Excel/BinTracker customer-type mismatches and dependent unresolved balance rows while Confirm new, Confirm existing and Map container all show zero. The current confirmation flow excludes conflict statuses. Reconciliation carries source worksheet/row metadata but the UI does not expose those columns or an issues-only/resolve workflow. The screenshot is failed acceptance for this scenario, not a resolved issue or deferred cosmetics.
+BT-IMP-023 implements the Step 3 **Resolve issues** workflow at static/focused-automated level. It exposes customer/source/row evidence, confirms an exact existing mismatch while retaining BinTracker type, permits only fail-closed safe source selection, replans dependent balance rows and supports a reasoned verified missing B/Fwd including deliberate zero with durable provenance. KAY and the earlier combined-shape focused fixtures pass.
 
-A Source conflict compares types within the workbook; a type mismatch compares the one source type with BinTracker. Unresolved matching counts affected balance rows and may repeat those parent conflicts. Missing B/Fwd/total mismatch need precise row context too. See `docs/ImportWizard.md` for definitions and source-backed limitations. Settle row/balance/type decisions before implementing a resolution; never silently sum/drop competing snapshots or change identities/types. BT-IMP-014 separately covers errors after execution starts.
+Real-workbook Windows acceptance remains pending for KAY and the earlier multi-issue workbook, including Back/Next persistence, Cancel/Review no-write behavior, unsafe source-choice refusal, execution revalidation and Import History verified-opening provenance. No rule permits summing sheets, dropping distinct movements, merging identities or silently changing types. BT-IMP-014 separately covers errors after execution starts.
 
 ## Medium priority — production readiness
 

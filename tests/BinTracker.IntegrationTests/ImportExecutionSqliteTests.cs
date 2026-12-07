@@ -4,12 +4,326 @@ using BinTracker.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Xunit;
 
 namespace BinTracker.IntegrationTests;
 
 public sealed class ImportExecutionSqliteTests
 {
+    [Fact]
+    public async Task Type_mismatch_repair_rejects_conflicting_match_and_executes_only_against_exact_customer()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), $"bintracker-import-{Guid.NewGuid():N}.xlsx");
+        await File.WriteAllBytesAsync(temp, "kay-type-repair"u8.ToArray());
+
+        try
+        {
+            await using var connection = new SqliteConnection("Data Source=:memory:");
+            await connection.OpenAsync();
+            var services = new ServiceCollection();
+            services.AddDbContextFactory<BinTrackerDbContext>(options => options.UseSqlite(connection));
+            services.AddBinTrackerServices();
+            await using var provider = services.BuildServiceProvider();
+            await using var scope = provider.CreateAsyncScope();
+            var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<BinTrackerDbContext>>();
+            int kayId;
+            int secondId;
+
+            await using (var db = await factory.CreateDbContextAsync())
+            {
+                await db.Database.EnsureCreatedAsync();
+                await DatabaseSetup.InitializeSqliteAsync(db);
+                var admin = new UserAccount
+                {
+                    Username = "admin",
+                    DisplayName = "Administrator",
+                    PasswordHash = "x",
+                    PasswordSalt = "x",
+                    Role = UserRole.Administrator,
+                    IsActive = true
+                };
+                var kay = new Customer
+                {
+                    CustomerCode = "KAY",
+                    Name = "KAY",
+                    CustomerType = CustomerType.CashCod,
+                    IsActive = true
+                };
+                var second = new Customer
+                {
+                    CustomerCode = "SECOND",
+                    Name = "Second Customer",
+                    CustomerType = CustomerType.Account,
+                    IsActive = true
+                };
+                db.AddRange(admin, kay, second);
+                await db.SaveChangesAsync();
+                kayId = kay.Id;
+                secondId = second.Id;
+                scope.ServiceProvider.GetRequiredService<UserSession>().SignIn(admin);
+            }
+
+            var service = scope.ServiceProvider.GetRequiredService<IImportExecutionService>();
+            var source = await SourceAsync(temp);
+            var preflight = await service.PreflightAsync(source);
+            var key = ImportReviewIssueResolutions.CustomerKey("KAY");
+            var resolutions = new ImportReviewIssueResolutions(
+                new Dictionary<string, ImportTypeMismatchResolution>
+                {
+                    [key] = new("KAY", kayId, CustomerType.CashCod)
+                },
+                new Dictionary<string, ImportSourceConflictResolution>(),
+                new Dictionary<string, ImportMissingBroughtForwardResolution>());
+            var request = new ImportExecutionRequest(
+                source,
+                preflight.Source.Sha256,
+                Analysis(new ImportSnapshotCandidate(
+                    "Update Account", "KAY", CustomerType.Account, null,
+                    Out: 2, In: 0, BroughtForward: 0, ExcelTotal: 2, SourceRow: "12")),
+                [new ImportWorksheetMapping("Update Account", ImportWorksheetRole.Source, "")],
+                new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase),
+                new Dictionary<string, ImportCustomerDecision>(StringComparer.OrdinalIgnoreCase),
+                new Dictionary<string, ImportExistingCustomerDecision>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["KAY"] = new(
+                        "KAY", ImportExistingCustomerDecisionAction.OverrideMatch,
+                        secondId, "SECOND", "Second Customer")
+                },
+                new DateOnly(2026, 8, 13),
+                ClientOperationId: Guid.NewGuid(),
+                IssueResolutions: resolutions);
+
+            var conflict = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.ExecuteAsync(request));
+            Assert.Contains("conflicts with the exact reviewed customer", conflict.Message);
+
+            var corrected = request with
+            {
+                ClientOperationId = Guid.NewGuid(),
+                ExistingCustomerDecisions = new Dictionary<string, ImportExistingCustomerDecision>(
+                    StringComparer.OrdinalIgnoreCase)
+                {
+                    ["KAY"] = new(
+                        "KAY", ImportExistingCustomerDecisionAction.AcceptMatch,
+                        kayId, "KAY", "KAY")
+                }
+            };
+
+            await using (var changedType = await factory.CreateDbContextAsync())
+            {
+                var kay = await changedType.Customers.SingleAsync(x => x.Id == kayId);
+                kay.CustomerType = CustomerType.Account;
+                await changedType.SaveChangesAsync();
+            }
+            var stale = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.ExecuteAsync(corrected));
+            Assert.Contains("no longer has the exact reviewed ID and saved type", stale.Message);
+
+            await using (var restoredType = await factory.CreateDbContextAsync())
+            {
+                var kay = await restoredType.Customers.SingleAsync(x => x.Id == kayId);
+                kay.CustomerType = CustomerType.CashCod;
+                await restoredType.SaveChangesAsync();
+            }
+            var result = await service.ExecuteAsync(corrected);
+
+            await using var verify = await factory.CreateDbContextAsync();
+            var movements = await verify.BinMovements
+                .Where(x => x.ImportRunId == result.ImportRunId)
+                .ToListAsync();
+            Assert.NotEmpty(movements);
+            Assert.All(movements, x => Assert.Equal(kayId, x.CustomerId));
+            Assert.DoesNotContain(movements, x => x.CustomerId == secondId);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    [Fact]
+    public async Task Completed_pre_alpha28_request_replays_with_legacy_fingerprint_and_changed_resolution_fails_closed()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), $"bintracker-import-{Guid.NewGuid():N}.xlsx");
+        await File.WriteAllBytesAsync(temp, "legacy-replay-source"u8.ToArray());
+
+        try
+        {
+            await using var connection = new SqliteConnection("Data Source=:memory:");
+            await connection.OpenAsync();
+            var services = new ServiceCollection();
+            services.AddDbContextFactory<BinTrackerDbContext>(options => options.UseSqlite(connection));
+            services.AddBinTrackerServices();
+            await using var provider = services.BuildServiceProvider();
+            await using var scope = provider.CreateAsyncScope();
+            var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<BinTrackerDbContext>>();
+            var source = await SourceAsync(temp);
+            var sourceSha = Convert.ToHexString(SHA256.HashData(source.Content));
+            var operationId = Guid.NewGuid();
+            var request = new ImportExecutionRequest(
+                source,
+                sourceSha,
+                Analysis(),
+                [new ImportWorksheetMapping("Update Account", ImportWorksheetRole.Source, "")],
+                new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase),
+                new Dictionary<string, ImportCustomerDecision>(StringComparer.OrdinalIgnoreCase),
+                new Dictionary<string, ImportExistingCustomerDecision>(StringComparer.OrdinalIgnoreCase),
+                new DateOnly(2026, 8, 13),
+                ClientOperationId: operationId);
+            var legacyFingerprint = LegacyRequestFingerprint(request, sourceSha);
+
+            await using (var db = await factory.CreateDbContextAsync())
+            {
+                await db.Database.EnsureCreatedAsync();
+                var admin = new UserAccount
+                {
+                    Username = "admin",
+                    DisplayName = "Administrator",
+                    PasswordHash = "x",
+                    PasswordSalt = "x",
+                    Role = UserRole.Administrator,
+                    IsActive = true
+                };
+                db.UserAccounts.Add(admin);
+                db.ImportRuns.Add(new ImportRun
+                {
+                    ClientOperationId = operationId,
+                    ClientRequestFingerprint = legacyFingerprint,
+                    SourceFileName = source.FileName,
+                    SourceClientPath = source.ClientPath ?? source.FileName,
+                    SourceSha256 = sourceSha,
+                    SourceLength = source.Length,
+                    SourceLastWriteUtc = source.ClientLastWriteUtc,
+                    CutoverDate = request.CutoverDate,
+                    Status = "Completed",
+                    CompletedUtc = DateTime.UtcNow,
+                    CreatedCustomers = 2,
+                    MovementCount = 3,
+                    Username = "admin",
+                    SessionId = "legacy"
+                });
+                await db.SaveChangesAsync();
+                scope.ServiceProvider.GetRequiredService<UserSession>().SignIn(admin);
+            }
+
+            var service = scope.ServiceProvider.GetRequiredService<IImportExecutionService>();
+            var replay = await service.ExecuteAsync(request);
+            Assert.Equal(2, replay.CreatedCustomers);
+            Assert.Equal(3, replay.MovementCount);
+
+            var emptyResolutionReplay = await service.ExecuteAsync(request with
+            {
+                IssueResolutions = ImportReviewIssueResolutions.Empty
+            });
+            Assert.Equal(replay.ImportRunId, emptyResolutionReplay.ImportRunId);
+
+            var balanceKey = ImportReviewIssueResolutions.BalanceKey(
+                "LEGACY", "Update Account", "12");
+            var changed = request with
+            {
+                IssueResolutions = new ImportReviewIssueResolutions(
+                    new Dictionary<string, ImportTypeMismatchResolution>(),
+                    new Dictionary<string, ImportSourceConflictResolution>(),
+                    new Dictionary<string, ImportMissingBroughtForwardResolution>
+                    {
+                        [balanceKey] = new(
+                            "LEGACY", "Update Account", "12", 0, "Changed payload")
+                    })
+            };
+            var conflict = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.ExecuteAsync(changed));
+            Assert.Contains("already used for a different import request", conflict.Message);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    [Fact]
+    public async Task Verified_missing_brought_forward_zero_is_revalidated_and_persisted_with_reason()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), $"bintracker-import-{Guid.NewGuid():N}.xlsx");
+        await File.WriteAllBytesAsync(temp, "verified-zero-source"u8.ToArray());
+
+        try
+        {
+            await using var connection = new SqliteConnection("Data Source=:memory:");
+            await connection.OpenAsync();
+            var services = new ServiceCollection();
+            services.AddDbContextFactory<BinTrackerDbContext>(options => options.UseSqlite(connection));
+            services.AddBinTrackerServices();
+            await using var provider = services.BuildServiceProvider();
+            await using var scope = provider.CreateAsyncScope();
+            var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<BinTrackerDbContext>>();
+
+            await using (var db = await factory.CreateDbContextAsync())
+            {
+                await db.Database.EnsureCreatedAsync();
+                var admin = new UserAccount
+                {
+                    Username = "admin",
+                    DisplayName = "Administrator",
+                    PasswordHash = "x",
+                    PasswordSalt = "x",
+                    Role = UserRole.Administrator,
+                    IsActive = true
+                };
+                db.UserAccounts.Add(admin);
+                await db.SaveChangesAsync();
+                scope.ServiceProvider.GetRequiredService<UserSession>().SignIn(admin);
+            }
+
+            var service = scope.ServiceProvider.GetRequiredService<IImportExecutionService>();
+            var source = await SourceAsync(temp);
+            var preflight = await service.PreflightAsync(source);
+            var analysis = Analysis(new ImportSnapshotCandidate(
+                "Update Account", "ZERO", CustomerType.Account, null,
+                Out: 0, In: 0, BroughtForward: null, ExcelTotal: 0, SourceRow: "12"));
+            var balanceKey = ImportReviewIssueResolutions.BalanceKey(
+                "ZERO", "Update Account", "12");
+            var resolutions = new ImportReviewIssueResolutions(
+                new Dictionary<string, ImportTypeMismatchResolution>(),
+                new Dictionary<string, ImportSourceConflictResolution>(),
+                new Dictionary<string, ImportMissingBroughtForwardResolution>
+                {
+                    [balanceKey] = new(
+                        "ZERO", "Update Account", "12", 0,
+                        "Verified against signed opening schedule")
+                });
+
+            var result = await service.ExecuteAsync(new ImportExecutionRequest(
+                source,
+                preflight.Source.Sha256,
+                analysis,
+                [new ImportWorksheetMapping("Update Account", ImportWorksheetRole.Source, "")],
+                new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase),
+                new Dictionary<string, ImportCustomerDecision>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["ZERO"] = new("ZERO", "Zero Customer", ImportCustomerDecisionAction.Create)
+                },
+                new Dictionary<string, ImportExistingCustomerDecision>(StringComparer.OrdinalIgnoreCase),
+                new DateOnly(2026, 8, 13),
+                ClientOperationId: Guid.NewGuid(),
+                IssueResolutions: resolutions));
+
+            Assert.Equal(0, result.OpeningAdjustmentMovements);
+            await using var verify = await factory.CreateDbContextAsync();
+            var run = await verify.ImportRuns.SingleAsync(x => x.Id == result.ImportRunId);
+            var json = Assert.IsType<string>(run.OpeningReconciliationChangesJson);
+            Assert.Contains("\"BroughtForwardWasVerified\":true", json);
+            Assert.Contains("Verified against signed opening schedule", json);
+            Assert.Contains("\"SourceWorksheet\":\"Update Account\"", json);
+            Assert.Contains("\"ExcelBroughtForward\":0", json);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
     [Fact]
     public async Task ExecuteAsync_creates_customer_and_atomic_cutover_movements()
     {
@@ -1169,6 +1483,36 @@ public sealed class ImportExecutionSqliteTests
             customers,
             snapshots,
             []);
+    }
+
+    private static string LegacyRequestFingerprint(
+        ImportExecutionRequest request,
+        string sourceSha256)
+    {
+        static object[] Ordered<TKey, TValue>(IReadOnlyDictionary<TKey, TValue> values)
+            where TKey : notnull => values
+                .OrderBy(x => x.Key?.ToString(), StringComparer.Ordinal)
+                .Select(x => (object)new { Key = x.Key, Value = x.Value })
+                .ToArray();
+
+        var canonical = JsonSerializer.Serialize(new
+        {
+            SourceSha256 = sourceSha256.ToUpperInvariant(),
+            request.CutoverDate,
+            request.Mode,
+            request.PreviousImportRunId,
+            Mappings = request.Mappings
+                .OrderBy(x => x.Worksheet, StringComparer.Ordinal)
+                .ThenBy(x => x.Role)
+                .Select(x => new { x.Worksheet, x.Role, x.Reason })
+                .ToArray(),
+            ContainerTokenMappings = Ordered(request.ContainerTokenMappings),
+            CustomerDecisions = Ordered(request.CustomerDecisions),
+            ExistingCustomerDecisions = Ordered(request.ExistingCustomerDecisions)
+        });
+
+        return Convert.ToHexString(
+            SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonical)));
     }
 
     private static async Task<ImportSourceDocument> SourceAsync(string path)

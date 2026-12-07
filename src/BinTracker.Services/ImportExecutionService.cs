@@ -56,7 +56,8 @@ public sealed record ImportExecutionRequest(
     DateOnly CutoverDate,
     ImportExecutionMode Mode = ImportExecutionMode.NewImport,
     long? PreviousImportRunId = null,
-    Guid ClientOperationId = default);
+    Guid ClientOperationId = default,
+    ImportReviewIssueResolutions? IssueResolutions = null);
 
 public sealed record ImportReplacementDifference(
     string CustomerCode,
@@ -97,7 +98,11 @@ public sealed record ImportOpeningReconciliationSnapshot(
     int PreviousBinTrackerBalance,
     int ExcelBroughtForward,
     int ExcelTarget,
-    int OpeningAdjustment);
+    int OpeningAdjustment,
+    bool BroughtForwardWasVerified = false,
+    string BroughtForwardVerificationReason = "",
+    string SourceWorksheet = "",
+    string SourceRow = "");
 
 public sealed record ImportExecutionResult(
     long ImportRunId,
@@ -673,7 +678,8 @@ internal sealed class ImportExecutionService(
         var review = ExcelImportReviewPlanner.Build(
             request.Analysis,
             request.Mappings,
-            existingCustomers);
+            existingCustomers,
+            request.IssueResolutions);
 
         ValidateDecisions(review, request);
 
@@ -686,7 +692,8 @@ internal sealed class ImportExecutionService(
                 currentBalances,
                 request.ContainerTokenMappings,
                 request.CustomerDecisions,
-                request.ExistingCustomerDecisions);
+                request.ExistingCustomerDecisions,
+                request.IssueResolutions);
 
         ValidateReadiness(review, reconciliation);
 
@@ -821,21 +828,41 @@ internal sealed class ImportExecutionService(
                     $"Existing customer '{row.CustomerCode}' has not been confirmed.");
             }
 
+            var customerKey = ImportReviewIssueResolutions.CustomerKey(
+                row.CustomerCode);
+            var targetId = decision.CustomerId.Value;
+            CustomerType? expectedRepairedType = null;
+            if (review.ValidatedIssueResolutions.TypeMismatches.TryGetValue(
+                    customerKey,
+                    out var repairedTarget))
+            {
+                if (targetId != repairedTarget.ExistingCustomerId)
+                {
+                    throw new InvalidOperationException(
+                        $"The confirmed BinTracker customer for repaired type mismatch '{row.CustomerCode}' conflicts with the exact reviewed customer.");
+                }
+
+                targetId = repairedTarget.ExistingCustomerId;
+                expectedRepairedType = repairedTarget.ExistingCustomerType;
+            }
+
             var targetExists = await db.Customers
                 .AnyAsync(
-                    x => x.Id == decision.CustomerId.Value,
+                    x => x.Id == targetId &&
+                        (!expectedRepairedType.HasValue ||
+                         x.CustomerType == expectedRepairedType.Value),
                     cancellationToken);
 
             if (!targetExists)
             {
                 throw new InvalidOperationException(
-                    $"The confirmed BinTracker customer for '{row.CustomerCode}' no longer exists.");
+                    expectedRepairedType.HasValue
+                        ? $"The exact repaired BinTracker customer for '{row.CustomerCode}' no longer exists or its saved type changed. Return to Review."
+                        : $"The confirmed BinTracker customer for '{row.CustomerCode}' no longer exists.");
             }
 
             customerIds[
-                CustomerNameNormalizer.ComparisonKey(
-                    row.CustomerCode)] =
-                decision.CustomerId.Value;
+                customerKey] = targetId;
         }
 
         // New customers: create only explicit Create decisions. Skip rows were
@@ -1084,7 +1111,8 @@ internal sealed class ImportExecutionService(
                     OpeningAdjustment = x.OpeningAdjustment.Value
                 };
             })
-            .Where(x => x.OpeningAdjustment != 0)
+            .Where(x => x.OpeningAdjustment != 0 ||
+                x.Row.BroughtForwardWasVerified)
             .ToList();
 
         if (openingRows.Count > 0)
@@ -1142,7 +1170,11 @@ internal sealed class ImportExecutionService(
                         item.Row.CurrentBinTrackerBalance,
                         item.ExcelBroughtForward,
                         item.ExcelTarget,
-                        item.OpeningAdjustment);
+                        item.OpeningAdjustment,
+                        item.Row.BroughtForwardWasVerified,
+                        item.Row.BroughtForwardVerificationReason,
+                        item.Row.SourceWorksheet,
+                        item.Row.SourceRow);
                 })
                 .OrderBy(
                     x => x.CustomerCode,
@@ -1432,7 +1464,8 @@ internal sealed class ImportExecutionService(
         var review = ExcelImportReviewPlanner.Build(
             request.Analysis,
             request.Mappings,
-            existingCustomers);
+            existingCustomers,
+            request.IssueResolutions);
 
         ValidateDecisions(review, request);
 
@@ -1445,7 +1478,8 @@ internal sealed class ImportExecutionService(
                 balances,
                 request.ContainerTokenMappings,
                 request.CustomerDecisions,
-                request.ExistingCustomerDecisions);
+                request.ExistingCustomerDecisions,
+                request.IssueResolutions);
 
         ValidateReadiness(review, reconciliation);
 
@@ -1481,6 +1515,14 @@ internal sealed class ImportExecutionService(
         ImportReviewPlan review,
         ImportExecutionRequest request)
     {
+        if (request.IssueResolutions is not null &&
+            request.IssueResolutions.TypeMismatches.Keys.Any(key =>
+                !review.ValidatedIssueResolutions.TypeMismatches.ContainsKey(key)))
+        {
+            throw new InvalidOperationException(
+                "A repaired type-mismatch customer no longer has the exact reviewed ID and saved type. Return to Review.");
+        }
+
         if (review.HasBlockingCustomerConflicts)
         {
             throw new InvalidOperationException(
@@ -1519,6 +1561,17 @@ internal sealed class ImportExecutionService(
                 {
                     throw new InvalidOperationException(
                         $"Existing customer '{row.CustomerCode}' still needs match confirmation.");
+                }
+
+                var customerKey = ImportReviewIssueResolutions.CustomerKey(
+                    row.CustomerCode);
+                if (review.ValidatedIssueResolutions.TypeMismatches.TryGetValue(
+                        customerKey,
+                        out var repairedTarget) &&
+                    decision.CustomerId != repairedTarget.ExistingCustomerId)
+                {
+                    throw new InvalidOperationException(
+                        $"The existing-match decision for repaired type mismatch '{row.CustomerCode}' conflicts with the exact reviewed customer.");
                 }
             }
         }
@@ -1585,6 +1638,59 @@ internal sealed class ImportExecutionService(
             ProviderNeutralValidation.RequireDefined(decision.Action, nameof(decision.Action));
         foreach (var decision in request.ExistingCustomerDecisions.Values)
             ProviderNeutralValidation.RequireDefined(decision.Action, nameof(decision.Action));
+
+        if (request.IssueResolutions is null)
+            return;
+
+        ArgumentNullException.ThrowIfNull(request.IssueResolutions.TypeMismatches);
+        ArgumentNullException.ThrowIfNull(request.IssueResolutions.SourceConflicts);
+        ArgumentNullException.ThrowIfNull(request.IssueResolutions.MissingBroughtForwards);
+
+        foreach (var pair in request.IssueResolutions.TypeMismatches)
+        {
+            ProviderNeutralValidation.RequireDefined(
+                pair.Value.ExistingCustomerType,
+                nameof(pair.Value.ExistingCustomerType));
+            if (!pair.Key.Equals(
+                    ImportReviewIssueResolutions.CustomerKey(pair.Value.CustomerCode),
+                    StringComparison.OrdinalIgnoreCase) ||
+                pair.Value.ExistingCustomerId <= 0)
+            {
+                throw new InvalidOperationException(
+                    "A type-mismatch resolution has invalid customer identity.");
+            }
+        }
+
+        foreach (var pair in request.IssueResolutions.SourceConflicts)
+        {
+            if (!pair.Key.Equals(
+                    ImportReviewIssueResolutions.CustomerKey(pair.Value.CustomerCode),
+                    StringComparison.OrdinalIgnoreCase) ||
+                string.IsNullOrWhiteSpace(pair.Value.SelectedWorksheet))
+            {
+                throw new InvalidOperationException(
+                    "A source-conflict resolution has invalid source identity.");
+            }
+        }
+
+        foreach (var pair in request.IssueResolutions.MissingBroughtForwards)
+        {
+            var decision = pair.Value;
+            if (!pair.Key.Equals(
+                    ImportReviewIssueResolutions.BalanceKey(
+                        decision.CustomerCode,
+                        decision.SourceWorksheet,
+                        decision.SourceRow),
+                    StringComparison.OrdinalIgnoreCase) ||
+                string.IsNullOrWhiteSpace(decision.SourceWorksheet) ||
+                string.IsNullOrWhiteSpace(decision.SourceRow) ||
+                string.IsNullOrWhiteSpace(decision.Reason) ||
+                decision.Reason.Trim().Length > 500)
+            {
+                throw new InvalidOperationException(
+                    "A verified B/Fwd resolution has invalid source identity or reason.");
+            }
+        }
     }
 
     private static string BuildRequestFingerprint(ImportExecutionRequest request, string sourceSha256)
@@ -1595,21 +1701,44 @@ internal sealed class ImportExecutionService(
                 .Select(x => (object)new { Key = x.Key, Value = x.Value })
                 .ToArray();
 
-        var canonical = JsonSerializer.Serialize(new
-        {
-            SourceSha256 = sourceSha256.ToUpperInvariant(),
-            request.CutoverDate,
-            request.Mode,
-            request.PreviousImportRunId,
-            Mappings = request.Mappings
-                .OrderBy(x => x.Worksheet, StringComparer.Ordinal)
-                .ThenBy(x => x.Role)
-                .Select(x => new { x.Worksheet, x.Role, x.Reason })
-                .ToArray(),
-            ContainerTokenMappings = Ordered(request.ContainerTokenMappings),
-            CustomerDecisions = Ordered(request.CustomerDecisions),
-            ExistingCustomerDecisions = Ordered(request.ExistingCustomerDecisions)
-        });
+        var mappings = request.Mappings
+            .OrderBy(x => x.Worksheet, StringComparer.Ordinal)
+            .ThenBy(x => x.Role)
+            .Select(x => new { x.Worksheet, x.Role, x.Reason })
+            .ToArray();
+        var hasIssueResolutions = request.IssueResolutions is not null &&
+            (request.IssueResolutions.TypeMismatches.Count > 0 ||
+             request.IssueResolutions.SourceConflicts.Count > 0 ||
+             request.IssueResolutions.MissingBroughtForwards.Count > 0);
+
+        // Preserve the exact pre-alpha.28 canonical payload for legacy requests.
+        // Adding even empty resolution arrays would break durable exact replay.
+        var canonical = hasIssueResolutions
+            ? JsonSerializer.Serialize(new
+            {
+                SourceSha256 = sourceSha256.ToUpperInvariant(),
+                request.CutoverDate,
+                request.Mode,
+                request.PreviousImportRunId,
+                Mappings = mappings,
+                ContainerTokenMappings = Ordered(request.ContainerTokenMappings),
+                CustomerDecisions = Ordered(request.CustomerDecisions),
+                ExistingCustomerDecisions = Ordered(request.ExistingCustomerDecisions),
+                TypeMismatchResolutions = Ordered(request.IssueResolutions!.TypeMismatches),
+                SourceConflictResolutions = Ordered(request.IssueResolutions.SourceConflicts),
+                MissingBroughtForwardResolutions = Ordered(request.IssueResolutions.MissingBroughtForwards)
+            })
+            : JsonSerializer.Serialize(new
+            {
+                SourceSha256 = sourceSha256.ToUpperInvariant(),
+                request.CutoverDate,
+                request.Mode,
+                request.PreviousImportRunId,
+                Mappings = mappings,
+                ContainerTokenMappings = Ordered(request.ContainerTokenMappings),
+                CustomerDecisions = Ordered(request.CustomerDecisions),
+                ExistingCustomerDecisions = Ordered(request.ExistingCustomerDecisions)
+            });
 
         return Convert.ToHexString(
             SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonical)));

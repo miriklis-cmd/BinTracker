@@ -1,6 +1,6 @@
 # Versioning
 
-BinTracker currently uses semantic pre-release version `0.5.0-alpha.27.4`.
+BinTracker currently uses semantic pre-release version `0.5.0-alpha.28`.
 
 ## Single source of truth
 
@@ -9,7 +9,7 @@ The release version is defined in the repository root:
 `Directory.Build.props`
 
 ```xml
-<Version>0.5.0-alpha.27.4</Version>
+<Version>0.5.0-alpha.28</Version>
 ```
 
 The same value is used by:
@@ -138,7 +138,9 @@ Hard rule: **maximum two numeric components after `alpha`** for the new scheme.
 
 `0.5.0-alpha.27.3` is the corrective successor after alpha.27.2's exact 22-path candidate passed 1,113 tests and live smoke showed remaining History/Needs Attention display defects. It increases only the shared review-grid Prepared/Run/Channel allocation and timestamp row height, then normalizes existing persisted body separators only for the Windows preview control. Stored content, fingerprints, approvals, revision identity and service/data behavior remain unchanged. Alpha.27.2 remains immutable historical BAT evidence; alpha.27.3 requires independent review, renewed Windows/DPI smoke and a fresh exact-candidate canonical BAT.
 
-`0.5.0-alpha.27.4` is the corrective successor after alpha.27.3 live smoke proved the wider columns and preview line breaks but showed its fixed 48-pixel timestamp row still clipped the second line at 150%. It replaces only that fixed sizing with WinForms preferred-size measurement of populated rows at the effective font/DPI and reapplies it after reload or relevant layout changes. Alpha.27.3 remains immutable smoke evidence; alpha.27.4 requires independent review, renewed Windows/DPI smoke and a fresh exact-candidate canonical BAT.
+`0.5.0-alpha.27.4` is the corrective successor after alpha.27.3 live smoke proved the wider columns and preview line breaks but showed its fixed 48-pixel timestamp row still clipped the second line at 150%. It replaces only that fixed sizing with WinForms preferred-size measurement of populated rows at the effective font/DPI and reapplies it after reload or relevant layout changes. Alpha.27.3 remains immutable smoke evidence; alpha.27.4 subsequently passed the timestamp smoke and 1,114-test canonical BAT and was published at `e25b68e0122a57304815a10316eb3b326ff2626c`.
+
+`0.5.0-alpha.28` is the next feature/development increment for BT-IMP-023. It repairs the Excel Import Step 3 Review dead end with exact-existing type confirmation, fail-closed source selection, dependent-row replanning and reasoned verified missing B/Fwd provenance without overwriting published alpha.27.4 evidence. It requires independent review, KAY/combined real-workbook Windows smoke and a fresh exact-candidate canonical BAT before acceptance.
 
 Do not create forms such as:
 

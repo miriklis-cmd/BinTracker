@@ -1,5 +1,11 @@
 # BinTracker Automated Testing
 
+## BT-IMP-004 / BT-IMP-023 alpha.28 Review resolution — 4 December 2026
+
+The focused in-memory Review fixtures reproduce KAY as one exact-code Account-source/Cash-COD-BinTracker type mismatch with exactly 177 of 178 balance rows ready and all existing Review action categories already resolved, and reproduce the earlier combined shape as one type mismatch, one Account/Cash source conflict, three dependent unresolved balance rows and one missing B/Fwd. Explicit exact-customer confirmation retains the stored type and makes the final KAY row ready. The combined repairs replan to three ready included rows; deliberate zero requires a reason. A source choice whose excluded row contains a distinct movement remains blocked.
+
+FIX1 independent-review coverage proves: KAY's repaired target cannot be redirected to a second existing customer by an ordinary override; a live saved-type change invalidates the repair; the corrected request writes every movement only to the exact repaired ID; same-type source selection is inapplicable and cannot discard its distinct movement; the established safe cross-type selection still resolves; and completed pre-alpha.28 requests replay against their stored legacy fingerprint with both null and empty decisions while a non-empty changed payload fails closed. FIX2 adds exact one-to-one duplicate consumption: one included populated row permits one matching exclusion, while a second matching excluded row invalidates selection and all three rows remain. It also proves a KAY repair made stale when live type becomes Account blocks Review, clearing it removes the old confirmation, and the current match remains pending until explicitly reconfirmed. Verified B/Fwd zero/reason/source, FIX1 customer binding and legacy replay are unchanged. The final focused unit selection passes 41/41; the broader Excel analysis, Import execution and Import History selection passes 28/28; and the affected WinForms tests project Release build passes with zero warnings/errors. Real-workbook Windows behavior, independent review and the exact final canonical BAT remain pending.
+
 ## BT-COMM-006-P4 alpha.27.4 timestamp-row sizing correction — 3 December 2026
 
 Jack's populated alpha.27.3 Windows smoke at 1920×1080/150% confirmed the wider Prepared/Run/Channel columns and lower email-preview line breaks, but the time line was clipped at the bottom of every fixed 48-pixel History and Needs Attention row. The launcher confirmed normal `database.json` configuration was restored. Alpha.27.4 changes only shared review-row sizing and its focused contract; column widths/order, typed values/sorting, preview formatting, Reminder Runs and all service/data semantics remain unchanged.
@@ -116,7 +122,7 @@ The uploaded operative P4 checkpoint records the integration-repair candidate ma
 
 The later planning stabilization and alpha.22 section above supersede this section's then-next sequencing statement. Existing P4 schema19 migration/recovery, authority revision, active-cycle/idempotency and legacy delivery protections remain. The dated P2 planning-prerequisite section below is historical pre-P4 context, not a direction to redesign settled actor/schema rules.
 
-The active checklist also records the separate import Review conflict/row-discovery defect. Existing type/source detection tests do not prove resolution. Agree safe source-row/balance/type decisions before implementation, then test JOP-style conflicts, type mismatch, dependent rows, missing B/Fwd/total context, Back/Next, cancel/no-write and execution revalidation. BT-IMP-014 execution diagnostics remains distinct.
+BT-IMP-023 implements the separate import Review conflict/row-discovery correction at static/focused-automated level. Real-workbook Windows acceptance still covers JOP/KAY conflict evidence, dependent rows, missing B/Fwd/total context, Back/Next, cancel/no-write and execution revalidation. BT-IMP-014 execution diagnostics remains distinct.
 
 This documentation merge has no new product/Windows/BAT result. Supplementary checks and unavailable PowerShell audit are recorded in DocumentationAudit; final governed closure remains subject to exact-candidate review/gates. Existing P4 evidence is preserved at its original boundary and not reused for these edits.
 
@@ -652,7 +658,7 @@ Import Run history service integration coverage verifies replacement-chain looku
 
 Replacement integration coverage verifies `CorrectionChangesJson` is persisted by execution. Import History integration coverage verifies the stored snapshot is parsed and exposes previous/corrected/difference values.
 
-Normal-cutover reconciliation coverage verifies `OpeningReconciliationChangesJson` persists every non-zero approved opening adjustment and that Import History exposes previous BinTracker position, Excel B/Fwd/target and adjustment. NULL means the historical build did not capture this provenance; `[]` means capture occurred and there were no non-zero opening adjustments.
+Normal-cutover reconciliation coverage verifies `OpeningReconciliationChangesJson` persists every non-zero approved opening adjustment plus every explicitly verified missing-B/Fwd decision (including zero), and that Import History exposes previous BinTracker position, Excel B/Fwd/target, adjustment and verified source/reason tooltip. NULL means the historical build did not capture this provenance; `[]` means capture occurred and there were no non-zero adjustments or verified-opening decisions.
 
 
 The current UI smoke pass includes Import History readability at the operator's DPI plus Customer and Container Types unsaved-change **Save / Discard / Cancel** behaviour. These are manual acceptance checks because they depend on WinForms focus/navigation and layout.

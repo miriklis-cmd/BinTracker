@@ -30,7 +30,9 @@ public sealed record ImportBalanceReconciliationRow(
     ImportBalanceReconciliationStatus Status,
     string ContainerReason,
     string SourceWorksheet,
-    string SourceRow)
+    string SourceRow,
+    bool BroughtForwardWasVerified = false,
+    string BroughtForwardVerificationReason = "")
 {
     public bool IsReady =>
         Status == ImportBalanceReconciliationStatus.Ready;
@@ -73,7 +75,8 @@ public static class ImportBalanceReconciliationPlanner
         IReadOnlyCollection<BalanceRow> currentBalances,
         IReadOnlyDictionary<string, int>? containerTokenMappings = null,
         IReadOnlyDictionary<string, ImportCustomerDecision>? customerDecisions = null,
-        IReadOnlyDictionary<string, ImportExistingCustomerDecision>? existingCustomerDecisions = null)
+        IReadOnlyDictionary<string, ImportExistingCustomerDecision>? existingCustomerDecisions = null,
+        ImportReviewIssueResolutions? issueResolutions = null)
     {
         ArgumentNullException.ThrowIfNull(analysis);
         ArgumentNullException.ThrowIfNull(mappings);
@@ -89,6 +92,7 @@ public static class ImportBalanceReconciliationPlanner
             foreach (var decision in existingCustomerDecisions.Values)
                 ProviderNeutralValidation.RequireDefined(decision.Action, nameof(decision.Action));
 
+        issueResolutions ??= ImportReviewIssueResolutions.Empty;
         var sourceSheets = mappings
             .Where(x => x.Role == ImportWorksheetRole.Source)
             .Select(x => x.Worksheet)
@@ -103,7 +107,10 @@ public static class ImportBalanceReconciliationPlanner
         var rows = new List<ImportBalanceReconciliationRow>();
 
         foreach (var snapshot in analysis.SnapshotCandidates
-                     .Where(x => sourceSheets.Contains(x.Worksheet)))
+                     .Where(x => sourceSheets.Contains(x.Worksheet))
+                     .Where(x => IsSelectedSource(
+                         x,
+                         customerReview.ValidatedIssueResolutions)))
         {
             var customerKey = CustomerNameNormalizer.ComparisonKey(snapshot.CustomerCode);
 
@@ -159,11 +166,32 @@ public static class ImportBalanceReconciliationPlanner
             if (customer.Status == ImportCustomerReviewStatus.Existing &&
                 existingCustomerDecisions is not null)
             {
+                var customerResolutionKey =
+                    ImportReviewIssueResolutions.CustomerKey(
+                        customer.CustomerCode);
                 existingCustomerDecisions.TryGetValue(
                     customer.CustomerCode,
                     out var existingDecision);
 
-                if (existingDecision is not null &&
+                if (customerReview.ValidatedIssueResolutions.TypeMismatches.TryGetValue(
+                        customerResolutionKey,
+                        out var repairedTarget))
+                {
+                    customer = customer with
+                    {
+                        ExistingCustomerId = repairedTarget.ExistingCustomerId,
+                        ExistingCustomerType = repairedTarget.ExistingCustomerType
+                    };
+                    if (existingDecision is null ||
+                        existingDecision.Action ==
+                            ImportExistingCustomerDecisionAction.Unconfirmed ||
+                        existingDecision.CustomerId != repairedTarget.ExistingCustomerId)
+                    {
+                        customerStatus =
+                            ImportBalanceReconciliationStatus.ExistingCustomerPendingConfirmation;
+                    }
+                }
+                else if (existingDecision is not null &&
                     existingDecision.Action !=
                         ImportExistingCustomerDecisionAction.Unconfirmed &&
                     existingDecision.CustomerId.HasValue)
@@ -214,7 +242,19 @@ public static class ImportBalanceReconciliationPlanner
                     .FirstOrDefault()
                 : 0;
 
-            if (!snapshot.BroughtForward.HasValue)
+            var balanceKey = ImportReviewIssueResolutions.BalanceKey(
+                customer.CustomerCode,
+                snapshot.Worksheet,
+                snapshot.SourceRow);
+            issueResolutions.MissingBroughtForwards.TryGetValue(
+                balanceKey,
+                out var broughtForwardResolution);
+            if (snapshot.BroughtForward.HasValue)
+                broughtForwardResolution = null;
+            var effectiveBroughtForward = snapshot.BroughtForward ??
+                broughtForwardResolution?.VerifiedValue;
+
+            if (!effectiveBroughtForward.HasValue)
             {
                 rows.Add(CreateBlocked(
                     snapshot,
@@ -230,17 +270,20 @@ public static class ImportBalanceReconciliationPlanner
             var outQuantity = snapshot.Out ?? 0;
             var inQuantity = snapshot.In ?? 0;
             var openingAdjustment = QuantityMath.Subtract(
-                snapshot.BroughtForward.Value, currentBalance);
+                effectiveBroughtForward.Value, currentBalance);
             var projected = QuantityMath.SumToInt32(
                 currentBalance,
                 openingAdjustment,
                 outQuantity,
                 -(long)inQuantity);
-            var target =
-                snapshot.ExcelTotal ??
-                snapshot.CalculatedTotal;
+            var calculatedTotal = QuantityMath.SumToInt32(
+                effectiveBroughtForward.Value,
+                outQuantity,
+                -(long)inQuantity);
+            var target = snapshot.ExcelTotal ?? calculatedTotal;
 
-            if (!snapshot.TotalMatches)
+            if (snapshot.ExcelTotal.HasValue &&
+                snapshot.ExcelTotal.Value != calculatedTotal)
             {
                 rows.Add(new ImportBalanceReconciliationRow(
                     customer.CustomerCode,
@@ -250,7 +293,7 @@ public static class ImportBalanceReconciliationPlanner
                     snapshot.ContainerHint?.Trim() ?? string.Empty,
                     resolution.ContainerTypeId,
                     currentBalance,
-                    snapshot.BroughtForward,
+                    effectiveBroughtForward,
                     outQuantity,
                     inQuantity,
                     target,
@@ -259,7 +302,9 @@ public static class ImportBalanceReconciliationPlanner
                     ImportBalanceReconciliationStatus.ExcelTotalMismatch,
                     resolution.Reason,
                     snapshot.Worksheet,
-                    snapshot.SourceRow));
+                    snapshot.SourceRow,
+                    broughtForwardResolution is not null,
+                    broughtForwardResolution?.Reason ?? string.Empty));
                 continue;
             }
 
@@ -271,7 +316,7 @@ public static class ImportBalanceReconciliationPlanner
                 snapshot.ContainerHint?.Trim() ?? string.Empty,
                 resolution.ContainerTypeId,
                 currentBalance,
-                snapshot.BroughtForward,
+                effectiveBroughtForward,
                 outQuantity,
                 inQuantity,
                 target,
@@ -280,10 +325,24 @@ public static class ImportBalanceReconciliationPlanner
                 customerStatus,
                 resolution.Reason,
                 snapshot.Worksheet,
-                snapshot.SourceRow));
+                snapshot.SourceRow,
+                broughtForwardResolution is not null,
+                broughtForwardResolution?.Reason ?? string.Empty));
         }
 
         return new ImportBalanceReconciliationPlan(rows);
+    }
+
+    private static bool IsSelectedSource(
+        ImportSnapshotCandidate snapshot,
+        ImportValidatedIssueResolutions resolutions)
+    {
+        var key = ImportReviewIssueResolutions.CustomerKey(
+            LegacyBuyerParser.Parse(snapshot.CustomerCode).CustomerCode);
+        return !resolutions.SourceConflicts.TryGetValue(key, out var selection) ||
+            snapshot.Worksheet.Equals(
+                selection.SelectedWorksheet,
+                StringComparison.OrdinalIgnoreCase);
     }
 
     private static ImportBalanceReconciliationRow CreateBlocked(

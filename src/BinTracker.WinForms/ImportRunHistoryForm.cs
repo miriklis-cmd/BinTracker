@@ -505,13 +505,22 @@ public sealed class ImportRunHistoryForm : BinTrackerForm
 
             foreach (var change in detail.OpeningReconciliationChanges)
             {
-                correctionGrid.Rows.Add(
+                var rowIndex = correctionGrid.Rows.Add(
                     change.CustomerCode,
                     change.CustomerName,
                     change.ContainerType,
                     Signed(change.PreviousBinTrackerBalance),
                     Signed(change.ExcelBroughtForward),
                     Signed(change.OpeningAdjustment));
+
+                if (change.BroughtForwardWasVerified)
+                {
+                    var provenance =
+                        $"Verified missing B/Fwd from {change.SourceWorksheet} " +
+                        $"row {change.SourceRow}. Reason: {change.BroughtForwardVerificationReason}";
+                    foreach (DataGridViewCell cell in correctionGrid.Rows[rowIndex].Cells)
+                        cell.ToolTipText = provenance;
+                }
             }
 
             correctionCount.Text =

@@ -1,8 +1,8 @@
 # BinTracker Roadmap
 
-Current planning baseline: **v0.5.0-alpha.27.4**
+Current planning baseline: **v0.5.0-alpha.28**
 
-The 25 November reconciliation covered all 27 Markdown files in the operator-supplied `BinTracker-current-docs-20261124-143324.zip`, including its operative P4 checkpoint and protected specification baseline. Repository reality has since advanced: published `master`/`origin/master` `a397f5c` is the exact alpha.26.1 candidate that passed the 1,106-test canonical BAT. Alpha.27 added the bounded Communications schedule-planning proof and passed its exact 1,107-test BAT at manifest `bb6e724e2126964cd8833b03c7ab7a8c3ec87efbb43cb2780325c7b902a332a7`; corrective alpha.27.1 handles only the diagnosed retained cancellation-snapshot gap read-only and its exact candidate passed 1,112 tests. Alpha.27.2 applies only the resulting Windows-smoke Communications presentation corrections and requires a fresh gate. The earlier ZIP reconciliation did not inspect source; later source/focused evidence is recorded in `docs/DocumentationAudit.md` and the operative continuation.
+The 25 November reconciliation covered all 27 Markdown files in the operator-supplied `BinTracker-current-docs-20261124-143324.zip`, including its operative P4 checkpoint and protected specification baseline. Repository reality has since advanced: alpha.27 added the bounded Communications schedule-planning proof, and its corrective sequence culminated in published alpha.27.4 at `e25b68e0122a57304815a10316eb3b326ff2626c` after the timestamp smoke and 1,114-test BAT passed. Alpha.28 is the current BT-IMP-023 Import Review candidate; focused evidence is recorded in `docs/Testing.md` and the operative continuation. The earlier ZIP reconciliation did not inspect this later source.
 
 This file provides one execution order and current work, not an alpha-by-alpha history. `docs/RequirementsAcceptanceRegister.md` preserves every permanent requirement and its status. `[x]` means the specifically described implementation/decision/evidence exists; it does not promote an entire requirement to operator-accepted. `[ ]` means pending implementation, decision or explicitly named acceptance. Recurring release checks remain open until the actual release candidate passes them.
 
@@ -73,14 +73,16 @@ BT-PV1-009 remains `POST-V1`; commercial v1 must explicitly choose to ship witho
 - [x] BT-IMP-022 normal-cutover opening-reconciliation snapshot implemented; historical uncaptured detail is labelled honestly. Current real-workbook/UI acceptance remains separate.
 - [x] Earlier production-workbook and exact-reimport regression evidence exists; it does not prove every possible conflict can be resolved.
 
-### Open Review workflow defect — reported 24 November 2026
+### Review workflow correction — implemented static; Windows acceptance open
 
-- [ ] Resolve the operator-reported dead end: Review lists customer type/source conflicts and unresolved balance rows while Confirm new / Confirm existing / Map container can all show zero. Existing confirmation excludes conflict rows. `docs/ImportWizard.md` previously overclaimed that customer type conflicts were resolved.
-- [ ] Expose each blocking customer, worksheet/source row and reason, connect dependent balance-row errors to their customer conflict, and provide an actionable resolution or precise source-correction route before readiness is claimed. Missing B/Fwd and total mismatches also need intelligible affected-row context. This is existing import acceptance cleanup, not the completed same-cutover Replace / Correct feature.
-- [ ] Settle the business/data decisions before implementing cross-sheet resolution: JOP can appear on both Cash and Account sheets because obsolete entries were retained. Do not silently choose a type, sum duplicate snapshots, drop balances/movements, merge identities or rewrite a customer's type. Row-selection/combination/type-change semantics require explicit agreement and service-level enforcement.
-- [ ] Retest JOP-style cross-sheet conflict, Excel/BinTracker type mismatch, dependent unresolved rows, missing B/Fwd and total mismatch against the agreed behavior, including Back/Next, no-write/cancel and execution revalidation.
+- [x] BT-IMP-023 adds **Resolve issues** for the zero-action-count dead end and exposes customer, worksheet/source row, conflicting values and affected balance/movement evidence.
+- [x] Exact-existing type mismatch confirmation retains BinTracker type; parent-linked balance rows replan while independent issues remain visible; verified missing B/Fwd requires a reason and supports deliberate zero with durable provenance.
+- [x] Cross-sheet selection is service-enforced and fails closed when excluded data has a distinct movement or incompatible snapshot. It never sums sheets, merges identities or silently changes a customer type.
+- [ ] Complete real-workbook Windows acceptance for KAY and the earlier multi-issue case, including Back/Next persistence, no-write Cancel/Review, blocked unsafe source selection, execution revalidation and Import History provenance.
 
-The defect is recorded against the existing matching/review/reconciliation contract (BT-IMP-003/004/007/008). The specific resolution design is not implemented or approved by this documentation correction. A new permanent ID is required before implementing any genuinely additional business rule.
+The correction extends the existing matching/review/reconciliation contract (BT-IMP-003/004/007/008) through permanent requirement BT-IMP-023. BT-IMP-014 execution diagnostics remain separate.
+
+**Operator repair target.** At Step 3, show the customer, worksheet, source row and affected balances. Provide explicit in-app repairs for type mismatch, cross-sheet conflict and missing B/Fwd, and recheck dependent unresolved rows. Use KAY and the earlier multi-issue case for acceptance. Preserve read-only Review and execution-time revalidation.
 
 ### Other remaining import work
 
@@ -91,6 +93,8 @@ The defect is recorded against the existing matching/review/reconciliation contr
 ## Feature details in the approved order
 
 ### 1. Email, SMS & Customer Communications
+
+**Next Communications delivery milestone.** Alpha.27.4 passed the timestamp smoke and 1,114-test BAT. P4 acceptance remains open. Deliver one administrator-confirmed Texto SMS and one business-mailbox email to operator-controlled recipients through the planned Email and SMS Settings pages, subject to the existing dispatch gates.
 
 Local P4 has recorded Core contracts, Communications service/UI/settings entry points, schema19 startup/migration integration and tests in addition to the accepted preferences/projection/clock/audit groundwork. These files are not by themselves proof of complete planning/review. Live providers, operational credentials, worker dispatch and delivery remain later work.
 

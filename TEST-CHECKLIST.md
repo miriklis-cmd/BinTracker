@@ -8,7 +8,7 @@
 
 Task 19's shared-snapshot prerequisite was reviewed/canonically verified at commit `930f2c77b1df7cd4629be2faff662750431854fe`; BT-20-P2 includes that authority in normal schema17 composition, with schema18 as the accepted hardening startup level and local P4 extending Communications integration to schema19. The bounded Task20 retained-database rehearsal and real preview/print acceptance were completed; production recovery and full release acceptance remain separate.
 
-Current baseline: **v0.5.0-alpha.27.4**
+Current baseline: **v0.5.0-alpha.28**
 
 This is the practical operator/release checklist. `docs/RequirementsAcceptanceRegister.md` remains the authoritative implementation/status ledger; historical candidate detail belongs in `docs/CHANGELOG.md` and `docs/DocumentationAudit.md`.
 
@@ -100,7 +100,7 @@ Jack reported the v0.5.0-alpha.4 baseline smoke set accepted (8/8). Later candid
 
 - [R] Fresh real-workbook import and populated-database merge reconcile Blue/Yellow/Bulk balances.
 - [R] Analyse/Map/Review are read-only; unknown tokens and create/skip/match decisions remain explicit and stable through navigation.
-- [P] Resolve the reported Review dead end: identify customer/source worksheet/row, distinguish parent source/type conflicts from dependent unresolved balance rows, and provide the agreed safe resolution/source-correction route. JOP-style Cash/Account conflict, BinTracker/Excel mismatch, missing B/Fwd and total mismatch require targeted real-workbook acceptance after implementation; no sum/drop/type-change policy is assumed.
+- [S] BT-IMP-023 resolves the reported Review dead end in source: issues identify customer/source worksheet/row, distinguish parent conflicts from dependent balance rows, bind type repair to the exact live ID/saved type, show/clear stale repairs with mandatory reconfirmation, validate source selection before filtering with one-to-one populated duplicate consumption, and support reasoned verified missing B/Fwd including zero. Focused KAY/second-customer/live-type, stale-clear/reconfirm, excess-duplicate retention, safe one-to-one conflict, same-type distinct-movement and legacy-fingerprint replay cases pass; targeted real-workbook/Windows acceptance remains required and no sum/distinct-movement drop/identity merge/silent type-change policy is assumed.
 - [R] Exact source cannot import twice; post-preflight file change is rejected.
 - [A] Changed workbook/same cutover exposes Replace/Correct before execution.
 - [S] Replace/Correct comparison and execution preserve legitimate same-day/later activity outside the pre-cutover baseline; normal schema17 composition uses corrected projection in the caller-owned serializable execution transaction while retaining physical previous-run evidence until deliberate deletion. Ordinary new import preserves its whole-ledger temporal scope through `DateOnly.MaxValue`; projection failure/cancellation leaves no import write or raw fallback.

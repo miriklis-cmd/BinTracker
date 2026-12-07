@@ -1,6 +1,6 @@
-# BinTracker v0.5.0-alpha.27.4
+# BinTracker v0.5.0-alpha.28
 
-Local development status, 3 December 2026: corrective alpha.27.4 retains alpha.27.3's working review-grid widths and preview line breaks, and replaces only the clipped fixed timestamp-row height. Populated History and Needs Attention rows now size from the formatted Prepared cell and row preferred heights using the effective font, DPI, padding and borders, including after reload and relevant font/width changes. Alpha.27.3 live smoke proved the full headers, Run/Channel values and preview line breaks but found the second timestamp line clipped at 48 px. Alpha.27.4 requires independent review, renewed 1920×1080/150% smoke and a fresh exact-candidate BAT. The published alpha.26.1 baseline remains commit `a397f5c`; BT-RPT-010 and Communications P4 retain separate open boundaries.
+Local development status, 4 December 2026: alpha.28 adds the BT-IMP-023 Excel Import Step 3 **Resolve issues** workflow for exact-existing type mismatches, fail-closed cross-sheet selection, dependent-row replanning and reasoned verified missing B/Fwd provenance. Focused importer tests and the affected WinForms Release build pass; real-workbook Windows acceptance, independent review and a fresh exact-candidate BAT remain required. Published alpha.27.4 remains the starting baseline at `e25b68e`; BT-RPT-010 and Communications P4 retain separate open boundaries.
 
 BinTracker is a .NET 8 Windows desktop application for tracking reusable container movements, customer/container balances, operational reporting and audited business activity.
 

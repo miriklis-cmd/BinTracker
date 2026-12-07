@@ -116,6 +116,12 @@ public sealed class ExcelImportForm : BinTrackerForm
 
     private readonly Dictionary<string, ImportExistingCustomerDecision> existingCustomerDecisions =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ImportTypeMismatchResolution> typeMismatchResolutions =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ImportSourceConflictResolution> sourceConflictResolutions =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ImportMissingBroughtForwardResolution> missingBroughtForwardResolutions =
+        new(StringComparer.OrdinalIgnoreCase);
 
     private int currentStep = 1;
     private string? step4ExpectedSha256;
@@ -805,7 +811,8 @@ public sealed class ExcelImportForm : BinTrackerForm
         var plan = ExcelImportReviewPlanner.Build(
             analysis,
             mappings,
-            existing);
+            existing,
+            CurrentIssueResolutions());
 
         var mergedDecisions = ImportCustomerDecisionPlanner.MergeDefaults(plan, customerDecisions);
         customerDecisions.Clear();
@@ -830,7 +837,8 @@ public sealed class ExcelImportForm : BinTrackerForm
             currentBalances,
             containerTokenMappings,
             customerDecisions,
-            existingCustomerDecisions);
+            existingCustomerDecisions,
+            CurrentIssueResolutions());
 
         ConfigureReviewGrid();
         ConfigureReconciliationGrid();
@@ -838,6 +846,12 @@ public sealed class ExcelImportForm : BinTrackerForm
 
         foreach (var customer in plan.Customers)
         {
+            var customerResolutionKey =
+                ImportReviewIssueResolutions.CustomerKey(
+                    customer.CustomerCode);
+            var staleTypeRepair =
+                plan.ValidatedIssueResolutions.StaleTypeMismatches.ContainsKey(
+                    customerResolutionKey);
             var resolvedContainers = ResolveContainerHints(
                 customer.ContainerHints,
                 containerTypes,
@@ -857,8 +871,12 @@ public sealed class ExcelImportForm : BinTrackerForm
                 resolvedContainers,
                 displayExistingName,
                 customer.ExistingCustomerType?.ToString() ?? string.Empty,
-                ReviewStatusText(customer.Status),
-                MatchReasonText(customer),
+                staleTypeRepair
+                    ? "STALE TYPE REPAIR — CLEAR / RE-REVIEW"
+                    : ReviewStatusText(customer.Status),
+                staleTypeRepair
+                    ? "Saved repair no longer matches live customer ID/type"
+                    : MatchReasonText(customer),
                 customer.SourceWorksheets);
 
             if (!string.IsNullOrWhiteSpace(customer.LegacyVariants))
@@ -886,7 +904,9 @@ public sealed class ExcelImportForm : BinTrackerForm
                 item.OpeningAdjustment?.ToString("+0;-0;0") ?? "—",
                 item.ProjectedBalance?.ToString() ?? "—",
                 ReconciliationStatusText(item.Status),
-                item.ContainerReason);
+                item.ContainerReason,
+                item.SourceWorksheet,
+                item.SourceRow);
         }
 
         var newCreateCount = ImportCustomerDecisionPlanner.CreateCount(customerDecisions);
@@ -932,6 +952,10 @@ public sealed class ExcelImportForm : BinTrackerForm
 
         if (plan.TypeMismatchCount > 0)
             blockers.Add($"{plan.TypeMismatchCount:N0} customer type mismatch(es)");
+
+        if (plan.StaleTypeMismatchCount > 0)
+            blockers.Add(
+                $"{plan.StaleTypeMismatchCount:N0} stale type-mismatch repair(s) must be cleared and re-reviewed");
 
         if (plan.SourceConflictCount > 0)
             blockers.Add($"{plan.SourceConflictCount:N0} Source-sheet conflict(s)");
@@ -1008,7 +1032,8 @@ public sealed class ExcelImportForm : BinTrackerForm
         var plan = ExcelImportReviewPlanner.Build(
             analysis,
             CurrentMappings(),
-            existing);
+            existing,
+            CurrentIssueResolutions());
 
         var merged = ImportExistingCustomerDecisionPlanner.MergeDefaults(
             plan,
@@ -1028,7 +1053,8 @@ public sealed class ExcelImportForm : BinTrackerForm
     {
         if (analysis is null) return;
         var existing = await customerService.SearchAsync(null, true);
-        var plan = ExcelImportReviewPlanner.Build(analysis, CurrentMappings(), existing);
+        var plan = ExcelImportReviewPlanner.Build(
+            analysis, CurrentMappings(), existing, CurrentIssueResolutions());
         var merged = ImportCustomerDecisionPlanner.MergeDefaults(plan, customerDecisions);
         using var form = new CustomerDecisionForm(plan, merged);
         if (form.ShowDialog(this) != DialogResult.OK) return;
@@ -1044,11 +1070,12 @@ public sealed class ExcelImportForm : BinTrackerForm
         var containerTypes = await containerTypeService.SearchAsync(null, true);
         var existing = await customerService.SearchAsync(null, true);
         var mappings = CurrentMappings();
-        var customerPlan = ExcelImportReviewPlanner.Build(analysis, mappings, existing);
+        var customerPlan = ExcelImportReviewPlanner.Build(
+            analysis, mappings, existing, CurrentIssueResolutions());
         var currentBalances = await balanceService.GetBalancesAsync();
 
         var reconciliation = ImportBalanceReconciliationPlanner.Build(
-            analysis, mappings, customerPlan, containerTypes, currentBalances, containerTokenMappings, customerDecisions, existingCustomerDecisions);
+            analysis, mappings, customerPlan, containerTypes, currentBalances, containerTokenMappings, customerDecisions, existingCustomerDecisions, CurrentIssueResolutions());
 
         var tokens = reconciliation.Rows
             .Where(x => x.Status == ImportBalanceReconciliationStatus.UnresolvedContainer &&
@@ -1075,6 +1102,53 @@ public sealed class ExcelImportForm : BinTrackerForm
 
         await ShowReviewPageAsync();
     }
+
+    private async Task ResolveReviewIssuesAsync()
+    {
+        if (analysis is null) return;
+
+        var mappings = CurrentMappings();
+        var existing = await customerService.SearchAsync(null, true);
+        var containers = await containerTypeService.SearchAsync(null, true);
+        var balances = await balanceService.GetBalancesAsync();
+
+        using var form = new ImportReviewIssuesForm(
+            analysis,
+            mappings,
+            existing,
+            containers,
+            balances,
+            containerTokenMappings,
+            CurrentIssueResolutions(),
+            existingCustomerDecisions);
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+
+        Replace(typeMismatchResolutions, form.TypeMismatchResolutions);
+        Replace(sourceConflictResolutions, form.SourceConflictResolutions);
+        Replace(missingBroughtForwardResolutions, form.MissingBroughtForwardResolutions);
+        Replace(existingCustomerDecisions, form.ExistingCustomerDecisions);
+        await ShowReviewPageAsync();
+    }
+
+    private static void Replace<T>(
+        Dictionary<string, T> target,
+        IReadOnlyDictionary<string, T> source)
+    {
+        target.Clear();
+        foreach (var pair in source)
+            target[pair.Key] = pair.Value;
+    }
+
+    private ImportReviewIssueResolutions CurrentIssueResolutions() => new(
+        new Dictionary<string, ImportTypeMismatchResolution>(
+            typeMismatchResolutions,
+            StringComparer.OrdinalIgnoreCase),
+        new Dictionary<string, ImportSourceConflictResolution>(
+            sourceConflictResolutions,
+            StringComparer.OrdinalIgnoreCase),
+        new Dictionary<string, ImportMissingBroughtForwardResolution>(
+            missingBroughtForwardResolutions,
+            StringComparer.OrdinalIgnoreCase));
 
     private static string ResolveContainerHints(
         string commaSeparatedHints,
@@ -1209,7 +1283,7 @@ public sealed class ExcelImportForm : BinTrackerForm
             Dock = DockStyle.Top,
             AutoSize = true,
             FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
+            WrapContents = true,
             Margin = Padding.Empty,
             Padding = Padding.Empty
         };
@@ -1232,6 +1306,13 @@ public sealed class ExcelImportForm : BinTrackerForm
             260);
         mapContainers.Click += async (_, _) => await MapContainerTokensAsync();
 
+        var resolveIssues = ReviewActionButton(
+            "Resolve issues",
+            ReviewIconKind.Scales,
+            190);
+        resolveIssues.Click += async (_, _) => await ResolveReviewIssuesAsync();
+
+        actions.Controls.Add(resolveIssues);
         actions.Controls.Add(confirmCustomers);
         actions.Controls.Add(confirmMatches);
         actions.Controls.Add(mapContainers);
@@ -1648,6 +1729,8 @@ public sealed class ExcelImportForm : BinTrackerForm
         reconciliationGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Projected", FillWeight = 76, MinimumWidth = 90 });
         reconciliationGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Status", FillWeight = 105, MinimumWidth = 130 });
         reconciliationGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Container rule", FillWeight = 145, MinimumWidth = 180 });
+        reconciliationGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Source worksheet", FillWeight = 105, MinimumWidth = 135 });
+        reconciliationGrid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Source row", FillWeight = 62, MinimumWidth = 78 });
     }
 
     private static string ReconciliationStatusText(
@@ -1686,6 +1769,9 @@ public sealed class ExcelImportForm : BinTrackerForm
         containerTokenMappings.Clear();
         customerDecisions.Clear();
         existingCustomerDecisions.Clear();
+        typeMismatchResolutions.Clear();
+        sourceConflictResolutions.Clear();
+        missingBroughtForwardResolutions.Clear();
 
         try
         {
@@ -2018,7 +2104,8 @@ public sealed class ExcelImportForm : BinTrackerForm
             clock.Today,
             mode,
             previousImportRunId,
-            Guid.NewGuid());
+            Guid.NewGuid(),
+            CurrentIssueResolutions());
     }
 
     private async Task ExecuteImportAsync()
@@ -2262,6 +2349,9 @@ public sealed class ExcelImportForm : BinTrackerForm
         containerTokenMappings.Clear();
         customerDecisions.Clear();
         existingCustomerDecisions.Clear();
+        typeMismatchResolutions.Clear();
+        sourceConflictResolutions.Clear();
+        missingBroughtForwardResolutions.Clear();
             nextButton.Enabled = false;
             analyseResultTitle.Text = string.Empty;
             analyseResultDetails.Text = string.Empty;

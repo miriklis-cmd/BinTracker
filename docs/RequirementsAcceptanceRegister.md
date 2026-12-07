@@ -10,7 +10,7 @@ The matching/review/reconciliation contract retains its existing IDs/statuses, b
 
 Only BT-SEC-008 and BT-SEC-011 change status, from PLANNED-V1 to IMPLEMENTED-STATIC, with criterion-level evidence below. All other 263 rows, scopes and definitions remain unchanged. The 265-ID ledger totals are 146 IMPLEMENTED-STATIC, 44 IMPLEMENTED-ACCEPTED, 47 PLANNED-V1, 24 POST-V1 and 4 NEEDS-CONFIRMATION. These are requirement dispositions, not a percentage-complete estimate; static rows may still need operator acceptance, and planned rows include recurring release gates.
 
-Current baseline: **v0.5.0-alpha.27.4**
+Current baseline: **v0.5.0-alpha.28**
 
 This is the permanent requirements ledger for BinTracker. A requirement may change status or scope, but it must not silently disappear. `docs/Roadmap.md` provides sequencing; this register provides requirement identity and acceptance state.
 
@@ -328,6 +328,7 @@ BT-SH-004-FIX3 records the corrective BT-BATCH-010/011/BT-ARCH-013 decision: phy
 | BT-IMP-020 | post-v1 | POST-V1 | Legacy token aliases can persist inside future Import Profiles rather than remaining session-only. | HIST-BUILD |
 | BT-IMP-021 | post-v1 | POST-V1 | Optional fuzzy-match suggestions require explicit operator approval and never auto-merge. | HIST-BUILD,CURRENT-DOC |
 | BT-IMP-022 | v1 | IMPLEMENTED-STATIC | Every successful future Excel ImportRun persists immutable opening-reconciliation provenance for each non-zero opening adjustment (customer/container, previous BinTracker position, Excel B/Fwd/target and adjustment). Import History distinguishes this normal-cutover reconciliation from same-cutover Replace/Correct `Correction changes`; historical runs created before capture say detail was not captured rather than `not applicable`. | USER-REQUEST,CODE,DB-TRACE |
+| BT-IMP-023 | v1 | IMPLEMENTED-STATIC | Import Review exposes blocking customer/source/row evidence and supports exact-ID/saved-type mismatch confirmation, safe single-source conflict selection, dependent-row replanning and reasoned verified missing B/Fwd (including deliberate zero). A conflicting ordinary match fails closed. Stale type repairs block visibly until cleared, and clearing requires fresh live-match confirmation. Selection is validated before filtering; absent/stale/inapplicable/unsafe decisions exclude nothing, including distinct same-type movement. Each excluded populated/movement-bearing duplicate consumes a distinct included row. One validated plan governs Review, reconciliation, replacement comparison and execution. Resolution payloads are fingerprinted without changing exact replay for pre-alpha.28 requests that had none, and verified-opening provenance persists atomically with the ImportRun. | USER-REQUEST,CURRENT-DOC,CODE,TEST |
 
 ## Reports — common interaction/output rules
 

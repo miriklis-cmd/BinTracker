@@ -104,13 +104,19 @@ public sealed record ImportReviewPlan(
     int SnapshotRowCount,
     int SnapshotTotalMismatchCount)
 {
+    public ImportValidatedIssueResolutions ValidatedIssueResolutions { get; init; } =
+        ImportValidatedIssueResolutions.Empty;
     public int UniqueCustomerCount => Customers.Count;
     public int ExistingCount => Customers.Count(x => x.Status == ImportCustomerReviewStatus.Existing);
     public int NewCount => Customers.Count(x => x.Status == ImportCustomerReviewStatus.New);
     public int TypeMismatchCount => Customers.Count(x => x.Status == ImportCustomerReviewStatus.TypeMismatch);
     public int SourceConflictCount => Customers.Count(x => x.Status == ImportCustomerReviewStatus.SourceConflict);
+    public int StaleTypeMismatchCount =>
+        ValidatedIssueResolutions.StaleTypeMismatches.Count;
     public bool HasBlockingCustomerConflicts =>
-        TypeMismatchCount > 0 || SourceConflictCount > 0;
+        TypeMismatchCount > 0 ||
+        SourceConflictCount > 0 ||
+        StaleTypeMismatchCount > 0;
 }
 
 public static class ExcelImportReviewPlanner
@@ -118,7 +124,8 @@ public static class ExcelImportReviewPlanner
     public static ImportReviewPlan Build(
         ExcelImportAnalysis analysis,
         IReadOnlyCollection<ImportWorksheetMapping> mappings,
-        IReadOnlyCollection<CustomerListRow> existingCustomers)
+        IReadOnlyCollection<CustomerListRow> existingCustomers,
+        ImportReviewIssueResolutions? issueResolutions = null)
     {
         ArgumentNullException.ThrowIfNull(analysis);
         ArgumentNullException.ThrowIfNull(mappings);
@@ -142,6 +149,13 @@ public static class ExcelImportReviewPlanner
             .Where(x => !string.IsNullOrWhiteSpace(x.Identity.CustomerCode))
             .ToList();
 
+        issueResolutions ??= ImportReviewIssueResolutions.Empty;
+        var validatedIssueResolutions =
+            ImportReviewIssueResolutionValidator.Validate(
+                analysis,
+                mappings,
+                existingCustomers,
+                issueResolutions);
         var rows = new List<ImportCustomerReviewRow>();
 
         foreach (var group in sourceCandidates
@@ -151,7 +165,23 @@ public static class ExcelImportReviewPlanner
                      .Where(x => !string.IsNullOrWhiteSpace(x.Key))
                      .OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
         {
-            var detectedTypes = group
+            var customerResolutionKey =
+                ImportReviewIssueResolutions.CustomerKey(
+                    group.First().Identity.CustomerCode);
+            var effectiveGroup = group.ToList();
+
+            if (validatedIssueResolutions.SourceConflicts.TryGetValue(
+                    customerResolutionKey,
+                    out var sourceResolution))
+            {
+                effectiveGroup = effectiveGroup
+                    .Where(x => x.Candidate.Worksheet.Equals(
+                        sourceResolution.SelectedWorksheet,
+                        StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+            }
+
+            var detectedTypes = effectiveGroup
                 .Select(x => x.Candidate.CustomerType)
                 .Distinct()
                 .ToList();
@@ -243,7 +273,12 @@ public static class ExcelImportReviewPlanner
             var existing = match.Customer;
             var status = existing.CustomerType == detectedType
                 ? ImportCustomerReviewStatus.Existing
-                : ImportCustomerReviewStatus.TypeMismatch;
+                : TypeMismatchIsConfirmed(
+                    validatedIssueResolutions,
+                    customerResolutionKey,
+                    existing)
+                    ? ImportCustomerReviewStatus.Existing
+                    : ImportCustomerReviewStatus.TypeMismatch;
 
             rows.Add(new ImportCustomerReviewRow(
                 customerCode,
@@ -261,6 +296,7 @@ public static class ExcelImportReviewPlanner
 
         var sourceSnapshots = analysis.SnapshotCandidates
             .Where(x => sourceSheets.Contains(x.Worksheet))
+            .Where(x => SnapshotIsSelected(x, validatedIssueResolutions))
             .ToList();
 
         return new ImportReviewPlan(
@@ -268,8 +304,51 @@ public static class ExcelImportReviewPlanner
             sourceSheets.Count,
             sourceCandidates.Count,
             sourceSnapshots.Count,
-            sourceSnapshots.Count(x => !x.TotalMatches));
+            sourceSnapshots.Count(x => !SnapshotTotalMatches(x, issueResolutions)))
+        {
+            ValidatedIssueResolutions = validatedIssueResolutions
+        };
     }
+
+    private static bool SnapshotIsSelected(
+        ImportSnapshotCandidate snapshot,
+        ImportValidatedIssueResolutions resolutions)
+    {
+        var key = ImportReviewIssueResolutions.CustomerKey(
+            LegacyBuyerParser.Parse(snapshot.CustomerCode).CustomerCode);
+        return !resolutions.SourceConflicts.TryGetValue(key, out var selection) ||
+            snapshot.Worksheet.Equals(
+                selection.SelectedWorksheet,
+                StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool SnapshotTotalMatches(
+        ImportSnapshotCandidate snapshot,
+        ImportReviewIssueResolutions resolutions)
+    {
+        var key = ImportReviewIssueResolutions.BalanceKey(
+            LegacyBuyerParser.Parse(snapshot.CustomerCode).CustomerCode,
+            snapshot.Worksheet,
+            snapshot.SourceRow);
+        resolutions.MissingBroughtForwards.TryGetValue(key, out var resolution);
+        var broughtForward = snapshot.BroughtForward ?? resolution?.VerifiedValue;
+        if (!broughtForward.HasValue || !snapshot.ExcelTotal.HasValue)
+            return true;
+
+        var calculated = QuantityMath.SumToInt32(
+            broughtForward.Value,
+            snapshot.Out ?? 0,
+            -(long)(snapshot.In ?? 0));
+        return calculated == snapshot.ExcelTotal.Value;
+    }
+
+    private static bool TypeMismatchIsConfirmed(
+        ImportValidatedIssueResolutions resolutions,
+        string key,
+        CustomerListRow existing) =>
+        resolutions.TypeMismatches.TryGetValue(key, out var decision) &&
+        decision.ExistingCustomerId == existing.Id &&
+        decision.ExistingCustomerType == existing.CustomerType;
 }
 
 public sealed record ImportCustomerCandidate(

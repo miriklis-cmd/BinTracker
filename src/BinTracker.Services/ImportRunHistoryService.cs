@@ -38,7 +38,11 @@ public sealed record ImportRunOpeningReconciliationRow(
     int PreviousBinTrackerBalance,
     int ExcelBroughtForward,
     int ExcelTarget,
-    int OpeningAdjustment);
+    int OpeningAdjustment,
+    bool BroughtForwardWasVerified = false,
+    string BroughtForwardVerificationReason = "",
+    string SourceWorksheet = "",
+    string SourceRow = "");
 
 public sealed record ImportRunMovementRow(
     long Id,

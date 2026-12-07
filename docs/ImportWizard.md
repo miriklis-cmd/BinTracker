@@ -29,34 +29,35 @@ The current legacy workbook defaults its operational Update Account / Update Cas
 
 ### 3. Review
 
-Review compares Source customers with the live BinTracker database. It supports the following review/planning areas; conflict detection is not a complete conflict-resolution workflow:
+Review compares Source customers with the live BinTracker database. **Resolve issues** opens an issues-only repair view with customer, worksheet/source row, conflicting values and affected balances/movements:
 
 - existing matches;
 - existing match override;
 - new customer Create / Skip;
 - normalized spacing/punctuation variants;
-- detection of customer type/source conflicts (resolution gap below);
+- explicit exact-existing type-mismatch confirmation while retaining BinTracker type;
+- safe cross-sheet source selection that refuses distinct excluded movement/incompatible snapshot data;
 - legacy container aliases;
 - unknown container-token mapping;
-- authoritative balance reconciliation.
+- authoritative balance reconciliation, dependent-row replanning and reasoned verified missing B/Fwd including deliberate zero.
 
 Decisions remain wizard-session state while navigating Back/Next.
 
-#### Known Review resolution gap — 24 November 2026
+#### Review resolution correction — BT-IMP-004 / BT-IMP-023
 
-The operator reported Review blocked by one type mismatch, one Source-sheet conflict, three unresolved-customer balance rows and one missing B/Fwd, while all three action counts were zero. That is failed acceptance for this scenario; it is not evidence that transactional safety is broken.
+The operator reported Review blocked by one type mismatch, one Source-sheet conflict, three unresolved-customer balance rows and one missing B/Fwd, while all three former action counts were zero. The new issues-only entry repairs supported parent issues and rechecks their dependent balance rows while leaving independent problems visible.
 
 | Warning | Actual current meaning | Current action/limitation |
 |---|---|---|
-| Source-sheet conflict | The normalized customer identity occurs with more than one detected customer type among Source entries. JOP on both Update Cash and Update Account is this case. Detection happens before an existing-customer match is assigned. | Blocked. Existing confirmation/Create/Skip do not accept this status; no cross-sheet resolution decision exists. |
-| Customer type mismatch | Exactly one detected source type disagrees with the matched BinTracker customer's type. | Blocked. Normal existing-match confirmation only handles `Existing`, not `TypeMismatch`. |
-| Unresolved customer matching | A balance row has no matching review customer, or its customer is `TypeMismatch`/`SourceConflict`. | This counts balance rows, not necessarily additional customers. Fixing the parent conflict may clear several dependent rows. |
-| B/Fwd missing | A snapshot has no parsed brought-forward value. | No automatic zero/default is permitted by the existing authoritative-opening rule. Identify/correct the source or agree a deliberate supported resolution. |
+| Source-sheet conflict | The normalized customer identity occurs with more than one detected customer type among Source entries. JOP on both Update Cash and Update Account is this case. | The operator may explicitly select one source. The selection is validated before filtering and each excluded populated/movement-bearing row must consume its own exact included duplicate. One included row cannot justify dropping two exclusions. Absent/stale/same-type/unsafe selections exclude nothing and an unresolved conflict stays blocked. |
+| Customer type mismatch | Exactly one detected source type disagrees with the matched BinTracker customer's type. | Confirm the exact existing customer ID and retain its saved BinTracker type. A conflicting Confirm/Override decision fails closed. If the live ID/type changes, Step 3 shows a blocking stale repair; **Clear stale repair** removes it and its prior confirmation, then the current live match must be explicitly reconfirmed. Master-type changes remain in the authorised Customer editor followed by re-review. |
+| Unresolved customer matching | A balance row has no matching review customer, or its customer is `TypeMismatch`/`SourceConflict`. | Parent-linked rows are replanned after repair; independent problems stay visible. |
+| B/Fwd missing | A snapshot has no parsed brought-forward value. | Enter an explicitly verified signed value (zero allowed) and reason. Preview recalculates; successful execution records durable source/value/reason provenance. |
 | Excel total mismatch | B/Fwd + OUT - IN disagrees with the workbook target. | Needs affected-row investigation; it must not be silently imported. |
 
-Customer matches shows Review status and Source worksheet; Balance reconciliation/Open reconciliation shows customer and per-row status. SourceWorksheet/SourceRow exist in the reconciliation result but are not displayed as columns in the current reconciliation grid. There is no issues-only filter or dedicated resolve-conflicts action. These views can help identify a customer but do not provide a complete resolution route.
+Customer matches shows Review status and Source worksheet. Balance reconciliation and its larger view show customer, worksheet and source row. Review and Cancel remain write-free; decisions survive Back/Next for the same analysed source, enter the execution request fingerprint and are rebuilt against live database state inside the import transaction. Legacy completed requests with no issue decisions retain their pre-alpha.28 fingerprint and exact replay behavior; non-empty decisions are fingerprinted.
 
-Before changing behavior, agree which JOP source entries/balances/movements are authoritative and what customer classification should result. Never assume the two sheets should be summed, one silently discarded, separate customer identities created, or an existing customer's type silently changed. Preserve no-write Review and execution revalidation. Record any genuinely new business rule under a new permanent ID before implementation. This gap belongs to the existing matching/review/reconciliation acceptance, separately from BT-IMP-014 execution diagnostics.
+BT-IMP-023 records the new verified-opening and conflict-selection rule. It does not permit summing sheets, silently discarding distinct movements, merging identities, combining incompatible snapshots or silently changing customer type. Any case outside the safe selection rule remains blocked pending an approved rule/source correction. BT-IMP-014 execution diagnostics remain separate.
 
 ### 4. Import
 

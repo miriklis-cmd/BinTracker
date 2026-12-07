@@ -1,10 +1,19 @@
 # BinTracker Current Release Notes
 
-## v0.5.0-alpha.27.4
+## v0.5.0-alpha.28
+
+- Adds **Resolve issues** to Excel Import Review with customer, worksheet/source row, conflicting values and affected balance/movement evidence.
+- Supports explicit exact-existing type-mismatch confirmation while retaining BinTracker type, safe single-source conflict selection and dependent balance replanning. Unsafe selections that would discard distinct movement or use incompatible snapshots remain blocked.
+- Supports a reasoned verified missing B/Fwd, including deliberate zero, with recalculated preview, execution-time revalidation/request binding and immutable ImportRun source/value/reason provenance.
+- Focused KAY and earlier combined multi-issue fixtures plus verified-zero SQLite execution pass. Real-workbook Windows acceptance, independent review and the exact-candidate canonical BAT remain required.
+- FIX1 prevents ordinary match decisions from redirecting repaired customers, prevents stale/inapplicable/unsafe source selections from removing rows, and preserves exact replay of completed pre-alpha.28 requests with no issue resolutions.
+- FIX2 prevents one included row from authorising multiple excluded duplicates and adds an explicit Step 3 stale-repair clear/reconfirm path.
+
+## Historical v0.5.0-alpha.27.4
 
 - Replaces the live-clipped fixed 48-pixel History/Needs Attention row with a compact height calculated from the formatted Prepared cell and row preferred sizes at the effective font/DPI.
 - Reapplies sizing to populated rows after reload and when handle/font/Prepared-width changes require a new measurement. Existing widths, typed sorting and preview line rendering are unchanged.
-- Alpha.27.3 live smoke passed its wider columns and email-preview separators but failed timestamp row height. Independent review, renewed 1920×1080/150% smoke and a fresh exact-candidate BAT remain required.
+- Alpha.27.3 live smoke passed its wider columns and email-preview separators but failed timestamp row height. Alpha.27.4 subsequently passed the corrected timestamp smoke and 1,114-test canonical BAT and was published at `e25b68e`.
 
 ## Historical v0.5.0-alpha.27.3
 
