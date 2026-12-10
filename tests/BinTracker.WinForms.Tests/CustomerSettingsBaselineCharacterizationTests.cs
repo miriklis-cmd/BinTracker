@@ -9,6 +9,33 @@ namespace BinTracker.WinForms.Tests;
 
 public sealed class CustomerSettingsBaselineCharacterizationTests
 {
+    [Theory]
+    [InlineData(8)]
+    [InlineData(999)]
+    public void Customer_destination_selects_the_requested_id_or_leaves_the_editor_empty(int id)
+    {
+        RunSta(() =>
+        {
+            var clock = new FixedClock();
+            var customers = new EditableCustomerService { InactiveCustomerId = 8 };
+            var warnings = new List<string>();
+            using var view = new CustomersView(customers, Session(clock), new EmptyStatementService(), clock,
+                null, null, null, (_, _, _) => UnsavedChangesChoice.Cancel,
+                (_, message, _) => warnings.Add(message), new RecordingOneOffInteraction(), id);
+            if (id == 8)
+            {
+                AssertEditorCustomer(view, customers.CustomerB);
+                Assert.Empty(warnings);
+            }
+            else
+            {
+                var grid = Descendants(view).OfType<DataGridView>().Single(x => x.Columns.Contains("Id"));
+                Assert.Empty(grid.SelectedRows.Cast<DataGridViewRow>());
+                Assert.Contains("no longer available", Assert.Single(warnings), StringComparison.Ordinal);
+            }
+        });
+    }
+
     [Fact]
     public void One_off_dirty_guard_preserves_save_discard_cancel_and_failed_save()
     {
@@ -33,7 +60,7 @@ public sealed class CustomerSettingsBaselineCharacterizationTests
                     new RecordingOneOffInteraction());
                 var reload = typeof(CustomersView).GetMethod("ReloadAsync",
                     BindingFlags.Instance | BindingFlags.NonPublic)!;
-                Assert.IsAssignableFrom<Task>(reload.Invoke(view, new object?[] { customers.Customer.Id }))
+                Assert.IsAssignableFrom<Task>(reload.Invoke(view, new object?[] { customers.Customer.Id, false }))
                     .GetAwaiter().GetResult();
                 var name = Assert.IsType<TextBox>(typeof(CustomersView)
                     .GetField("name", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view));
@@ -330,19 +357,21 @@ public sealed class CustomerSettingsBaselineCharacterizationTests
     [Fact]
     public void Settings_inventory_and_import_modal_behavior_are_retained()
     {
-        var source = File.ReadAllText(FindSource("MainForm.cs"));
+        var mainSource = File.ReadAllText(FindSource("MainForm.cs"));
+        var settingsSource = File.ReadAllText(FindSource("CommunicationSettingsForm.cs"));
+        var source = mainSource + settingsSource;
         foreach (var action in new[]
                  {
                      "My Profile", "Manage Users", "Business Information", "Import Excel",
-                     "Import History", "View Audit Trail", "Developer Tools"
+                     "Import History", "Audit Trail", "Developer Tools"
                  })
             Assert.Contains(action, source);
 
-        Assert.Contains("if (session.Role == UserRole.Administrator)", source);
-        Assert.Contains("using var form = new ExcelImportForm", source);
-        Assert.Contains("form.ShowDialog(this);", source);
-        Assert.Contains("ConfirmCanLeaveCurrentPageAsync", source);
-        Assert.Contains("await activeCustomersView.ConfirmCanLeaveAsync()", source);
+        Assert.Contains("session.Role == UserRole.Administrator", settingsSource);
+        Assert.Contains("using var form = new ExcelImportForm", mainSource);
+        Assert.Contains("form.ShowDialog(this);", mainSource);
+        Assert.Contains("ConfirmCanLeaveCurrentPageAsync", mainSource);
+        Assert.Contains("await activeCustomersView.ConfirmCanLeaveAsync()", mainSource);
     }
 
     private static IEnumerable<Control> Descendants(Control parent)
@@ -357,7 +386,7 @@ public sealed class CustomerSettingsBaselineCharacterizationTests
     private static void Reload(CustomersView view, int customerId) =>
         Assert.IsAssignableFrom<Task>(typeof(CustomersView)
             .GetMethod("ReloadAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(view, new object?[] { customerId })).GetAwaiter().GetResult();
+            .Invoke(view, new object?[] { customerId, false })).GetAwaiter().GetResult();
 
     private static CustomersView View(EditableCustomerService customers, IBusinessClock clock,
         UnsavedChangesChoice choice, List<string>? warnings = null) =>
@@ -546,13 +575,14 @@ public sealed class CustomerSettingsBaselineCharacterizationTests
         public CustomerEditModel Customer => Clone(customers[7]);
         public CustomerEditModel CustomerB => Clone(customers[8]);
         public bool SaveFails { get; init; }
+        public int? InactiveCustomerId { get; init; }
         public int SaveCount { get; private set; }
         public List<int> SavedIds { get; } = [];
 
         public Task<IReadOnlyList<CustomerListRow>> SearchAsync(string? query, bool includeInactive,
             CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<CustomerListRow>>(
-            customers.Values.OrderBy(x => x.Id).Select(x =>
-                new CustomerListRow(x.Id, x.Name, x.CustomerCode, x.CustomerType, true, 5)).ToArray());
+            customers.Values.Where(x => includeInactive || x.Id != InactiveCustomerId).OrderBy(x => x.Id).Select(x =>
+                new CustomerListRow(x.Id, x.Name, x.CustomerCode, x.CustomerType, x.Id != InactiveCustomerId, 5)).ToArray());
         public Task<CustomerEditModel?> GetAsync(int id, CancellationToken cancellationToken = default)
         {
             if (id == blockedCustomerId && blockedGet is not null)

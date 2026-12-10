@@ -12,9 +12,13 @@ Normal activated whole-root correction safely blocks any current Reversed line. 
 
 BT-SH-001 is fixed in alpha.11: every current report CSV path uses one protected serializer that neutralizes formula-leading text while retaining typed numeric output and established CSV/report ordering. BT-SH-002 is fixed in alpha.12 and BT-SH-003 in alpha.13. Alpha.14 Batch A fixes BT-SH-008/017/018/019/022/028/032; alpha.15 Batch B fixes BT-SH-006/030; alpha.16 Batch C fixes BT-SH-015/016/039/040/044; alpha.17 Batch D fixes BT-SH-038/043; alpha.18 Batch E fixes BT-SH-012/013/014/036/037 while implementing BT-BATCH-012; alpha.19 Batch F fixes BT-SH-027/033/034/035; accepted alpha.20 Batch G fixes BT-SH-005. Alpha.21 Batch H fixes BT-SH-047/048/049/050 through pinned/locked resolution, fail-closed online advisory scanning, SDK security analyzers and verified SHA-256 package manifests. Current totals are 37 `FIXED`, 0 `CONFIRMED-V1`, 0 `REVIEW-V1`, 11 `POST-V1` and 2 `NOT-APPLICABLE`; no Security-register v1 blocker remains, while final release security/reliability review remains pending.
 
-Current release: **v0.5.0-alpha.28**
+Current release: **v0.5.0-alpha.29.8**
 
 This file contains current defects/limitations that affect testing or production readiness. Completed history is in `docs/CHANGELOG.md`; future features are in `docs/Roadmap.md`; engineering cleanup is in `TECH-DEBT.md`.
+
+## Communications Settings live acceptance pending — alpha.29.8
+
+BT-COMM-012 Google Workspace and Texto Settings tests and the BT-COMM-013 embedded Settings redesign are implemented at static/focused-automated level. FIX7 Gmail accepted one test and Jack separately confirmed receipt. The cause of the generic browser HTTP 400 remains unconfirmed. FIX8 adds cancellation and timeout recovery and still requires Windows 1920×1080/150% acceptance. Supported fresh/copy/restore/replacement flows intentionally require provider reconnection because credentials bind to installation plus physical database identity; unsupported external in-place mutation that preserves filesystem identity may not be detectable. Jack must independently review the exact candidate, complete the layout and recovery smoke, and run the full canonical BAT. Texto live acceptance is still pending. Provider `Accepted` and confirmed delivery remain separate evidence. Microsoft 365 and Secure SMTP remain preserved but unavailable; reminder dispatch and unattended scheduling remain later work.
 
 ## Communications retained cancellation snapshot blocker — 1 December 2026
 

@@ -1,5 +1,56 @@
 # Documentation Audit Record
 
+## BT-20 alpha.29.8 Communications mockup implementation
+
+- Reconciled BT-COMM-006 and BT-COMM-009 with the WinForms customer/channel projection, exact persisted run-revision History and actionable Needs Attention customer navigation. The application commands, authorization and evidence ownership still reside behind the existing Services contracts. Last Reminder, actual Scheduled, Sent and Failed have no applicable evidence in this planning slice and use dashes. Retained legacy rows supply no display values.
+- The focused Release WinForms selection passed 30/30 with zero failed or skipped. The preparation timestamp and historical preview identity come from persisted revision evidence. The verified cancelled snapshot gap retains its current unavailable state and separately readable saved revisions. No permanent requirement status was promoted. Independent review, Windows comparison and the canonical BAT remain pending.
+- The subsequent BT-20 correction maps BT-COMM-006 run selection to the existing revision-bound commands and BT-COMM-009 selected-issue preview to the existing identity-checked read. Focused Release WinForms passed 6/6. Display badges and the exact preview do not imply provider or delivery evidence. Populated fixture renders were compared at 1920×1080 / 150%. Native operator interaction acceptance and the canonical BAT remain pending.
+- The alpha.29.8 smoke correction maps BT-COMM-006 to the existing customer-scoped grid and unfiltered navigation, and BT-COMM-009 to the same saved run/revision/message read, with the stored revision shown in History. The native menu regression covers safe close, exact channel selection and draft presentation. The 32/32 affected Release WinForms result leaves the permanent requirement statuses, BT-ARCH-008..015, service authorization and delivery evidence unchanged. Review, the target display smoke and the canonical BAT remain pending.
+
+## BT-20-FIX8 alpha.29.8 Windows smoke correction
+
+- Reconciled BT-COMM-012 with the Data-owned callback lifecycle, fixed Gmail API-disabled diagnostic, existing sender verification and protected publication, and the Services connection audit. Focused Release Integration passed 47/47. Fresh provider defaults remain None/None, with saved choices loaded separately.
+- Reconciled BT-COMM-013 with the shared field-list departure check, successful sender baseline, existing page-specific saves and restart safeguards, embedded headings, top-level chevrons and indented children. Focused Release WinForms passed 28/28. The supplied PNGs match the three embedded resources byte-for-byte.
+- FIX7 Gmail acceptance and Jack's receipt confirmation are bounded to one message. FIX8 remains IMPLEMENTED-STATIC and requires independent review and its own canonical BAT. No live send was repeated.
+
+## BT-20-FIX7 alpha.29.7 Settings review correction
+
+- Reconciled BT-COMM-013 draft retention, per-channel status freshness and developer restart departure ordering to 27/27 focused Release WinForms tests. The existing destructive confirmation, backup and authorization paths remain in use.
+- The current commercial Gmail path is customer-owned Desktop OAuth. The former externally verified BinTracker-owned milestone is superseded. Only the Containers and Batch Entry sidebar glyphs changed. Operator and canonical BAT acceptance remain open.
+
+## BT-20-FIX6 alpha.29.6 Settings smoke correction
+
+- Reconciled BT-COMM-013 with embedded administration, first-open setup and explicit provider Save. The affected Release WinForms selection passed 22/22. Retained the FIX3 Permissions and FIX4 Settings send evidence without changing their service paths or promoting acceptance.
+- Recorded interim Google setup and the pending commercial OAuth verification entry. Independent review, Windows smoke, both operator provider tests and the exact-candidate canonical BAT remain open.
+
+## BT-20-FIX5 alpha.29.5 Settings presentation
+
+- Reconciled BT-COMM-013 with the white menu, navigation cues, compact channel sections and explicit provider-choice save, including the failed-save restore path. The existing BT-COMM-012 service remains the authority for provider actions and send evidence. The affected Release WinForms selection passed 21/21 and the inherited provider/service result remains 40/40.
+- Updated the corrective version surfaces while keeping Windows visual acceptance, the two provider tests and the canonical BAT open. Containers remains a dedicated destination and its navigation accessibility description carries the existing handoff text.
+
+## BT-20-FIX4 alpha.29.4 Settings test-send
+
+- Reconciled BT-COMM-012 with the pre-claim pacing and current-authority checks, transactional Submitting claim, fixed terminal diagnostics and combined Settings read. Focused Release provider/service tests pass 40/40 and WinForms tests pass 19/19. Status remains IMPLEMENTED-STATIC. No schema change, live send or operator acceptance is recorded.
+- Updated corrective version surfaces and preserved BT-COMM-013 Permissions evidence. Independent review, Windows/provider smoke and the exact-candidate canonical BAT remain open.
+
+## BT-20-FIX3 alpha.29.3 Permissions
+
+- Reconciled BT-COMM-013 retained edits through the shared Permissions load guard and checkbox-to-saved-model comparison. The focused Release WinForms selection passes 19/19 after the new regression reproduced the navigation defect on alpha.29.2. Status remains IMPLEMENTED-STATIC. Existing Services authorization, revision and audit enforcement remain authoritative.
+- Reconciled corrective version surfaces. Windows/operator and canonical BAT acceptance remain open.
+
+## 9 December 2026 — BT-20-FIX2 alpha.29.2 Settings redesign
+
+- Reconciled `BT-COMM-007/012/013 -> approved Settings navigation/presentation -> MainForm/SettingsView composition using unchanged Services/Data enforcement -> focused WinForms plus retained FIX1 service evidence -> IMPLEMENTED-STATIC / Windows acceptance open`.
+- Added permanent BT-COMM-013 without changing BT-COMM-012 or BT-ARCH-008..015. The redesign introduces no database/provider/credential/send authority, status promotion or live-send claim; it reuses established workflows and preserves the modal Excel wizard.
+- Advanced Version/InformationalVersion to `0.5.0-alpha.29.2`; AssemblyVersion/FileVersion remain `0.5.0.0`. Focused Release results pass 18/18 Settings/customer/import WinForms tests and 35/35 retained FIX1 service regressions; the WinForms build and Core/Data/Services builds report zero warnings/errors. The final WinForms run caught and corrected page recreation that reset an unsaved General selection. The mechanical audit passes with 268 permanent requirement IDs, all 27 Markdown files and configured contradiction guards; `git diff --check` passes. The separate semantic-drift result and candidate identity are recorded at handoff. No full BAT, package, retained-data access or Git write occurred.
+
+## 9 December 2026 — BT-20-FIX1 alpha.29.1 review correction
+
+- Reconciled `BT-COMM-012 authority -> OpenID verified sender / environment-scoped credential publication / atomic Submitting claim and explicit acknowledgement -> Data/Services/WinForms enforcement -> focused fake-provider and disposable-database proof -> IMPLEMENTED-STATIC`. No real-provider, Windows/operator, canonical-BAT or delivery acceptance is claimed.
+- Preserved BT-ARCH-008..015, BT-SH-001..050, permanent requirement identities, Microsoft 365/Secure SMTP/None choices, importer evidence and the separation between Settings tests and reminder dispatch.
+- Advanced Version/InformationalVersion to corrective `0.5.0-alpha.29.1`; AssemblyVersion/FileVersion remain `0.5.0.0`. Governed current claims now document supported restore/replacement reconnect, the external in-place replacement detection limit and future desktop-versus-API credential ownership.
+- Focused Release integration passes 35/35 and Core/Data/Services build with zero warnings/errors. The user's running BinTracker locked normal WinForms output; it was not terminated. Isolated-output Release WinForms/test build passes with zero warnings/errors and affected UI contracts pass 7/7. Mechanical audit passes at alpha.29.1 with 267 permanent IDs, all 27 Markdown files and configured contradiction guards. Final diff/manifest/line evidence follows at handoff. No full BAT, real send, package or Git write occurred.
+
 ## 3 December 2026 — BT-COMM-006-P4 alpha.27.4 timestamp-row sizing correction
 
 - Reconciled `BT-COMM-006/009 -> typed persisted Prepared timestamp -> shared WinForms preferred-size row calculation -> populated pre/post-reload focused proof -> permanent statuses unchanged`. No persistence, approval, provider, preview, fingerprint, schema, authorization or Reminder Runs behavior changed.

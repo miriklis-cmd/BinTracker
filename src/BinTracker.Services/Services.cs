@@ -1496,6 +1496,9 @@ public static class ServiceSetup
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<ICommunicationService, CommunicationService>();
         services.AddScoped<ICommunicationSettingsService, CommunicationSettingsService>();
+        services.TryAddSingleton<ICommunicationProviderGateway, UnavailableCommunicationProviderGateway>();
+        services.TryAddSingleton<ICommunicationTestPacer, CommunicationTestPacer>();
+        services.AddScoped<ICommunicationTestService, CommunicationTestService>();
         services.AddScoped<ICustomerStatementReportService, CustomerStatementReportService>();
         services.AddScoped<IContainerTypeService, ContainerTypeService>();
         services.AddScoped<IBusinessInformationService, BusinessInformationService>();

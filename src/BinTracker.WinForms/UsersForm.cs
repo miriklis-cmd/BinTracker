@@ -3,7 +3,7 @@ using BinTracker.Services;
 
 namespace BinTracker.WinForms;
 
-public sealed class UsersForm : BinTrackerForm
+internal sealed class UsersView : UserControl
 {
     private sealed record UserGridRow(
         int Id,
@@ -17,6 +17,7 @@ public sealed class UsersForm : BinTrackerForm
         bool IsLocked);
 
     private readonly IUserService users;
+    internal bool ChangeInProgress { get; private set; }
 
     private readonly Button toggleActive = ActionButton("Deactivate");
     private readonly Button toggleLock = ActionButton("Lock");
@@ -36,22 +37,20 @@ public sealed class UsersForm : BinTrackerForm
         AllowUserToDeleteRows = false
     };
 
-    public UsersForm(IUserService users)
+    internal UsersView(IUserService users)
     {
         this.users = users;
 
-        Text = "Users";
-        StartPosition = FormStartPosition.CenterParent;
+        Dock = DockStyle.Fill;
+        BackColor = Color.White;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(1060, 640);
-        MinimumSize = new Size(880, 540);
 
         grid.Columns.Add(new DataGridViewTextBoxColumn
         {
             Name = "Username",
             HeaderText = "Username",
             DataPropertyName = nameof(UserGridRow.Username),
-            Width = 140
+            Width = 122
         });
 
         grid.Columns.Add(new DataGridViewTextBoxColumn
@@ -59,7 +58,7 @@ public sealed class UsersForm : BinTrackerForm
             Name = "DisplayName",
             HeaderText = "Display name",
             DataPropertyName = nameof(UserGridRow.DisplayName),
-            Width = 185
+            Width = 148
         });
 
         grid.Columns.Add(new DataGridViewTextBoxColumn
@@ -67,7 +66,7 @@ public sealed class UsersForm : BinTrackerForm
             Name = "Role",
             HeaderText = "Role",
             DataPropertyName = nameof(UserGridRow.Role),
-            Width = 155
+            Width = 108
         });
 
         grid.Columns.Add(new DataGridViewTextBoxColumn
@@ -76,7 +75,7 @@ public sealed class UsersForm : BinTrackerForm
             HeaderText = "Status",
             DataPropertyName = nameof(UserGridRow.Status),
             AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-            MinimumWidth = 230
+            MinimumWidth = 145
         });
 
         grid.Columns.Add(new DataGridViewTextBoxColumn
@@ -84,7 +83,7 @@ public sealed class UsersForm : BinTrackerForm
             Name = "LastLogin",
             HeaderText = "Last login",
             DataPropertyName = nameof(UserGridRow.LastLogin),
-            Width = 165
+            Width = 150
         });
 
         grid.CellFormatting += GridCellFormatting;
@@ -94,10 +93,11 @@ public sealed class UsersForm : BinTrackerForm
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 3,
             Padding = new Padding(14)
         };
 
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
@@ -112,17 +112,17 @@ public sealed class UsersForm : BinTrackerForm
         };
 
         var add = ActionButton("Add User");
-        add.Click += async (_, _) => await AddAsync();
+        add.Click += async (_, _) => await RunChangeAsync(AddAsync);
 
-        toggleActive.Click += async (_, _) => await ToggleActiveAsync();
+        toggleActive.Click += async (_, _) => await RunChangeAsync(ToggleActiveAsync);
 
         var editRole = ActionButton("Change Role");
-        editRole.Click += async (_, _) => await ChangeRoleAsync();
+        editRole.Click += async (_, _) => await RunChangeAsync(ChangeRoleAsync);
 
         var reset = ActionButton("Reset Password");
-        reset.Click += async (_, _) => await ResetPasswordAsync();
+        reset.Click += async (_, _) => await RunChangeAsync(ResetPasswordAsync);
 
-        toggleLock.Click += async (_, _) => await ToggleLockAsync();
+        toggleLock.Click += async (_, _) => await RunChangeAsync(ToggleLockAsync);
 
         buttons.Controls.Add(add);
         buttons.Controls.Add(toggleActive);
@@ -130,12 +130,29 @@ public sealed class UsersForm : BinTrackerForm
         buttons.Controls.Add(reset);
         buttons.Controls.Add(toggleLock);
 
-        root.Controls.Add(buttons, 0, 0);
-        root.Controls.Add(grid, 0, 1);
+        root.Controls.Add(SettingsView.CreatePageHeading("Manage Users"), 0, 0);
+        root.Controls.Add(buttons, 0, 1);
+        root.Controls.Add(grid, 0, 2);
 
         Controls.Add(root);
 
-        Shown += async (_, _) => await ReloadAsync();
+        Load += async (_, _) =>
+        {
+            try { await ReloadAsync(); }
+            catch (Exception ex)
+            {
+                buttons.Enabled = false;
+                MessageBox.Show(this, ex.Message, "Manage Users", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        };
+    }
+
+    private async Task RunChangeAsync(Func<Task> change)
+    {
+        if (ChangeInProgress) return;
+        ChangeInProgress = true;
+        try { await change(); }
+        finally { ChangeInProgress = false; }
     }
 
     private async Task ReloadAsync()

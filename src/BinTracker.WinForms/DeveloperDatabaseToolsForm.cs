@@ -2,10 +2,12 @@ using BinTracker.Services;
 
 namespace BinTracker.WinForms;
 
-public sealed class DeveloperDatabaseToolsForm : BinTrackerForm
+internal sealed class DeveloperDatabaseToolsView : UserControl
 {
     private readonly IDeveloperDatabaseToolsService service;
+    private readonly Func<Task<bool>> confirmDeparture;
     private readonly Action requestRestart;
+    internal bool StagingRestart { get; private set; }
 
     private readonly Label activeDatabase = new()
     {
@@ -21,23 +23,26 @@ public sealed class DeveloperDatabaseToolsForm : BinTrackerForm
         ForeColor = Color.FromArgb(25, 95, 190)
     };
 
-    public DeveloperDatabaseToolsForm(
+    internal DeveloperDatabaseToolsView(
         IDeveloperDatabaseToolsService service,
+        Func<Task<bool>> confirmDeparture,
         Action requestRestart)
     {
         this.service = service;
+        this.confirmDeparture = confirmDeparture;
         this.requestRestart = requestRestart;
 
-        Text = "Developer Database Tools";
-        StartPosition = FormStartPosition.CenterParent;
+        Dock = DockStyle.Fill;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(1180, 820);
-        MinimumSize = new Size(1080, 760);
-        BackColor = Color.FromArgb(245, 247, 250);
+        BackColor = Color.White;
         Font = new Font("Segoe UI", 10F);
 
         Build();
-        Shown += async (_, _) => await RefreshStatusAsync();
+        Load += async (_, _) =>
+        {
+            try { await RefreshStatusAsync(); }
+            catch (Exception ex) { status.Text = ex.Message; }
+        };
     }
 
     private void Build()
@@ -46,11 +51,10 @@ public sealed class DeveloperDatabaseToolsForm : BinTrackerForm
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 1,
             Padding = new Padding(18)
         };
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         var scroller = new Panel
         {
@@ -79,7 +83,6 @@ public sealed class DeveloperDatabaseToolsForm : BinTrackerForm
         scroller.Controls.Add(content);
 
         root.Controls.Add(scroller, 0, 0);
-        root.Controls.Add(Footer(), 0, 1);
 
         Controls.Add(root);
     }
@@ -283,18 +286,9 @@ public sealed class DeveloperDatabaseToolsForm : BinTrackerForm
         if (confirm != DialogResult.Yes)
             return;
 
-        var backup = await service.StageLoadAsync(dialog.FileName);
-
-        MessageBox.Show(
-            this,
-            $"Database staged successfully.\n\nCurrent database backup:\n{backup}\n\n" +
-            "BinTracker will restart now.",
-            "Load Developer Database",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Information);
-
-        requestRestart();
-        Close();
+        await StageAndRestartAsync(
+            () => service.StageLoadAsync(dialog.FileName),
+            backup => ShowRestartNotice(backup, "Database staged successfully.", "Load Developer Database"));
     }
 
     private async Task FreshAsync()
@@ -311,19 +305,34 @@ public sealed class DeveloperDatabaseToolsForm : BinTrackerForm
         if (confirm != DialogResult.Yes)
             return;
 
-        var backup = await service.StageFreshAsync();
-
-        MessageBox.Show(
-            this,
-            $"Fresh database staged.\n\nCurrent database backup:\n{backup}\n\n" +
-            "BinTracker will restart now.",
-            "Start Fresh Test Database",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Information);
-
-        requestRestart();
-        Close();
+        await StageAndRestartAsync(
+            () => service.StageFreshAsync(),
+            backup => ShowRestartNotice(backup, "Fresh database staged.", "Start Fresh Test Database"));
     }
+
+    internal async Task StageAndRestartAsync(Func<Task<string>> stage, Action<string> showNotice)
+    {
+        if (StagingRestart || !await confirmDeparture()) return;
+        var owner = FindForm();
+        var ownerWasEnabled = owner?.Enabled == true;
+        StagingRestart = true;
+        if (owner is not null) owner.Enabled = false;
+        try
+        {
+            var backup = await stage();
+            try { showNotice(backup); }
+            finally { requestRestart(); }
+        }
+        finally
+        {
+            StagingRestart = false;
+            if (owner is { IsDisposed: false }) owner.Enabled = ownerWasEnabled;
+        }
+    }
+
+    private void ShowRestartNotice(string backup, string summary, string title) => MessageBox.Show(
+        this, $"{summary}\n\nCurrent database backup:\n{backup}\n\nBinTracker will restart now.",
+        title, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
     private async Task RefreshStatusAsync()
     {
@@ -334,29 +343,6 @@ public sealed class DeveloperDatabaseToolsForm : BinTrackerForm
             : $"Automatic developer backups: {value.BackupFolder}";
     }
 
-    private Control Footer()
-    {
-        var panel = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false,
-            Margin = new Padding(0, 8, 0, 0)
-        };
-
-        var close = new Button
-        {
-            Text = "Close",
-            AutoSize = false,
-            Size = new Size(120, 40),
-            TextAlign = ContentAlignment.MiddleCenter
-        };
-        close.Click += (_, _) => Close();
-
-        panel.Controls.Add(close);
-        return panel;
-    }
 
     private static Label Heading(string text) => new()
     {

@@ -2,9 +2,10 @@ using BinTracker.Services;
 
 namespace BinTracker.WinForms;
 
-public sealed class BusinessInformationForm : BinTrackerForm
+internal sealed class BusinessInformationView : UserControl
 {
     private long revision;
+    private BusinessInformation? saved;
 
     private readonly IBusinessInformationService service;
 
@@ -23,16 +24,29 @@ public sealed class BusinessInformationForm : BinTrackerForm
         MaximumSize = new Size(660, 0)
     };
 
-    public BusinessInformationForm(IBusinessInformationService service)
+    internal IEnumerable<string> GetUnsavedFields()
+    {
+        if (saved is null) yield break;
+        if (businessName.Text != saved.BusinessName) yield return "Business name";
+        if (tradingName.Text != saved.TradingName) yield return "Trading name";
+        if (abn.Text != saved.Abn) yield return "ABN";
+        if (address.Text != saved.Address) yield return "Address";
+        if (phone.Text != saved.Phone) yield return "Phone";
+        if (email.Text != saved.Email) yield return "Email";
+        if (reportHeader.Text != saved.DefaultReportHeader) yield return "Default report header";
+    }
+    internal bool SaveInProgress { get; private set; }
+
+    private BusinessInformation ReadEditor() => new(
+        businessName.Text, tradingName.Text, abn.Text, address.Text, phone.Text, email.Text, reportHeader.Text, revision);
+
+    internal BusinessInformationView(IBusinessInformationService service)
     {
         this.service = service;
 
-        Text = "Business Information";
-        StartPosition = FormStartPosition.CenterParent;
+        Dock = DockStyle.Fill;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(760, 690);
-        MinimumSize = new Size(680, 620);
-        BackColor = Color.FromArgb(245, 247, 250);
+        BackColor = Color.White;
         Font = new Font("Segoe UI", 10F);
 
         Build();
@@ -41,15 +55,12 @@ public sealed class BusinessInformationForm : BinTrackerForm
 
     private void Build()
     {
-        // This remains a separate modal dialog. AutoScroll plus an auto-sized
-        // card prevents the bottom action buttons from being clipped at 125% /
-        // 150% Windows display scaling.
         var outer = new Panel
         {
             Dock = DockStyle.Fill,
             AutoScroll = true,
             Padding = new Padding(22),
-            BackColor = Color.FromArgb(245, 247, 250)
+            BackColor = Color.White
         };
 
         var card = new Panel
@@ -57,7 +68,6 @@ public sealed class BusinessInformationForm : BinTrackerForm
             Dock = DockStyle.Top,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            MinimumSize = new Size(680, 0),
             BackColor = Color.White,
             Padding = new Padding(24),
             Margin = Padding.Empty
@@ -76,6 +86,11 @@ public sealed class BusinessInformationForm : BinTrackerForm
 
         form.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180F));
         form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+
+        var heading = SettingsView.CreatePageHeading("Business Information");
+        form.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        form.Controls.Add(heading, 0, form.RowCount++);
+        form.SetColumnSpan(heading, 2);
 
         Add(form, "Business name", businessName);
         Add(form, "Trading name", tradingName);
@@ -109,14 +124,13 @@ public sealed class BusinessInformationForm : BinTrackerForm
             Dock = DockStyle.None,
             Anchor = AnchorStyles.Left,
             AutoSize = false,
-            Size = new Size(250, 44),
-            ColumnCount = 2,
+            Size = new Size(130, 44),
+            ColumnCount = 1,
             RowCount = 1,
             Margin = new Padding(0, 18, 0, 18),
             Padding = Padding.Empty
         };
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130F));
-        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120F));
         actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
 
         var save = new Button
@@ -129,18 +143,7 @@ public sealed class BusinessInformationForm : BinTrackerForm
         };
         save.Click += async (_, _) => await SaveAsync();
 
-        var close = new Button
-        {
-            Text = "Close",
-            AutoSize = false,
-            Dock = DockStyle.Fill,
-            Margin = Padding.Empty,
-            TextAlign = ContentAlignment.MiddleCenter
-        };
-        close.Click += (_, _) => Close();
-
         actions.Controls.Add(save, 0, 0);
-        actions.Controls.Add(close, 1, 0);
 
         var actionRow = form.RowCount++;
         form.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -165,6 +168,7 @@ public sealed class BusinessInformationForm : BinTrackerForm
             email.Text = value.Email;
             reportHeader.Text = value.DefaultReportHeader;
             revision = value.Revision;
+            saved = ReadEditor();
         }
         catch (Exception ex)
         {
@@ -174,22 +178,18 @@ public sealed class BusinessInformationForm : BinTrackerForm
 
     private async Task SaveAsync()
     {
+        if (SaveInProgress) return;
+        SaveInProgress = true;
         validation.Text = string.Empty;
 
         try
         {
-            await service.SaveAsync(new BusinessInformation(
-                businessName.Text,
-                tradingName.Text,
-                abn.Text,
-                address.Text,
-                phone.Text,
-                email.Text,
-                reportHeader.Text,
-                revision));
+            var submitted = ReadEditor();
+            await service.SaveAsync(submitted);
 
             var refreshed = await service.GetAsync();
             revision = refreshed.Revision;
+            saved = submitted with { Revision = revision };
             validation.ForeColor = Color.ForestGreen;
             validation.Text = "Business Information saved.";
         }
@@ -198,6 +198,7 @@ public sealed class BusinessInformationForm : BinTrackerForm
             validation.ForeColor = Color.Firebrick;
             validation.Text = ex.Message;
         }
+        finally { SaveInProgress = false; }
     }
 
     private static void Add(

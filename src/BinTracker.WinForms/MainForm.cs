@@ -20,7 +20,8 @@ public sealed class MainForm : BinTrackerForm
     private CustomersView? activeCustomersView;
     private ContainerTypesForm? activeContainerTypesForm;
     private Form? activeReportPage;
-    private bool bypassCustomerClosePrompt;
+    private SettingsView? activeSettingsView;
+    private bool departureConfirmed;
     private readonly UserSession session;
     private readonly IBusinessClock clock;
     private readonly IUserService users;
@@ -53,6 +54,7 @@ public sealed class MainForm : BinTrackerForm
     private readonly IDeveloperDatabaseToolsService developerDatabase;
     private readonly ICommunicationService communications;
     private readonly ICommunicationSettingsService communicationSettings;
+    private readonly ICommunicationTestService communicationTests;
 
     /// <summary>
     /// True when the user deliberately chose Logout rather than closing
@@ -93,7 +95,8 @@ public sealed class MainForm : BinTrackerForm
         IBalanceService balances,
         IDeveloperDatabaseToolsService developerDatabase,
         ICommunicationService communications,
-        ICommunicationSettingsService communicationSettings)
+        ICommunicationSettingsService communicationSettings,
+        ICommunicationTestService communicationTests)
     {
         this.session = session;
         this.clock = clock;
@@ -127,6 +130,7 @@ public sealed class MainForm : BinTrackerForm
         this.developerDatabase = developerDatabase;
         this.communications = communications;
         this.communicationSettings = communicationSettings;
+        this.communicationTests = communicationTests;
 
         Text = $"BinTracker - {session.DisplayName}";
         StartPosition = FormStartPosition.CenterScreen;
@@ -204,11 +208,12 @@ public sealed class MainForm : BinTrackerForm
         side.Controls.Add(Nav("nav_reports", "Reports", ShowReports));
         side.Controls.Add(Nav("nav_single", "Single Entry", ShowSingleEntry));
         side.Controls.Add(Nav("nav_batch", "Batch Entry", ShowBatchEntry));
-        side.Controls.Add(Nav("nav_containers", "Containers", ShowContainers));
-        // Custom Communications artwork is intentionally not substituted with a
-        // generic glyph. The text route remains usable until the approved asset arrives.
-        side.Controls.Add(Nav(null, "Communications", () => ShowCommunications()));
-        side.Controls.Add(Nav("nav_customers", "Customers", ShowCustomers));
+        var containersNavigation = Nav("nav_containers", "Containers", ShowContainers);
+        containersNavigation.Controls.OfType<Button>().Single().AccessibleDescription =
+            "Container Types are managed from the Containers navigation page.";
+        side.Controls.Add(containersNavigation);
+        side.Controls.Add(Nav("nav_communications", "Communications", () => ShowCommunications()));
+        side.Controls.Add(Nav("nav_customers", "Customers", () => ShowCustomers()));
         side.Controls.Add(Nav("nav_dashboard", "Dashboard", ShowDashboard));
         var brand = new TableLayoutPanel
         {
@@ -427,7 +432,7 @@ public sealed class MainForm : BinTrackerForm
         }
 
         LogoutRequested = true;
-        bypassCustomerClosePrompt = true;
+        departureConfirmed = true;
         Close();
     }
 
@@ -741,21 +746,22 @@ public sealed class MainForm : BinTrackerForm
         content.Controls.Add(new BatchEntryView(movements, session, appState, ShowDashboard));
     }
 
-    private void ShowCustomers()
+    private void ShowCustomers(int? customerId = null)
     {
         SetPage("Customers");
         content.AutoScroll = false;
         activeCustomersView = new CustomersView(customers, session, statementReports, clock,
             communicationSettings, communications,
-            customerId => ShowCommunications(customerId, showHistory: true));
+            id => ShowCommunications(id, showHistory: true), customerId);
         content.Controls.Add(activeCustomersView);
     }
 
     private void ShowCommunications(int? customerId = null, bool showHistory = false)
     {
-        SetPage("Communications", "Durable planning and review; provider sending is unavailable.");
+        SetPage("Communications");
         content.AutoScroll = false;
-        content.Controls.Add(new CommunicationsView(communications, clock, customerId, showHistory));
+        content.Controls.Add(new CommunicationsView(communications, clock, customerId, showHistory,
+            id => ShowCustomers(id), () => ShowCommunications()));
     }
 
     private void ShowContainers()
@@ -1002,384 +1008,38 @@ public sealed class MainForm : BinTrackerForm
     private void ShowSettings()
     {
         SetPage("Settings");
-
-        var page = new TableLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            ColumnCount = 1,
-            RowCount = 4,
-            Margin = new Padding(0),
-            Padding = new Padding(0)
-        };
-
-        page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-        page.Controls.Add(BuildProfileSettingsSection(), 0, 0);
-        page.Controls.Add(BuildCommunicationsSettingsSection(), 0, 1);
-        page.Controls.Add(BuildAdministrationSettingsSection(), 0, 2);
-
-        if (session.Role == UserRole.Administrator)
-            page.Controls.Add(BuildDeveloperSettingsSection(), 0, 3);
-
-        content.Controls.Add(page);
-    }
-
-    private Panel BuildProfileSettingsSection()
-    {
-        var section = SettingsSection("My Profile");
-
-        AddSettingsRow(section, "Display name", session.DisplayName);
-        AddSettingsRow(section, "Username", session.Username);
-        AddSettingsRow(section, "Role", session.Role.ToString());
-        AddSettingsRow(section, "Logged in",
-            session.LoginUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Unknown");
-        AddSettingsRow(section, "Session ID", session.SessionId);
-
-        var actions = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = true,
-            Margin = new Padding(0, 16, 0, 0),
-            Padding = new Padding(0)
-        };
-
-        var changePassword = new Button
-        {
-            Text = "Change Password",
-            AutoSize = false,
-            Size = new Size(165, 44),
-            Margin = new Padding(0)
-        };
-
-        changePassword.Click += (_, _) =>
-        {
-            using var form = new ChangePasswordForm(auth);
-            form.ShowDialog(this);
-        };
-
-        actions.Controls.Add(changePassword);
-
-        var row = section.RowCount++;
-        section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        section.Controls.Add(actions, 0, row);
-        section.SetColumnSpan(actions, 2);
-
-        return WrapSettingsSection(section);
-    }
-
-    private Panel BuildAdministrationSettingsSection()
-    {
-        var section = SettingsSection("Administration");
-
-        var description = new Label
-        {
-            Text = "Manage authorised users, business information, Excel import/history and inspect the audit trail. Container Types are managed from the Containers navigation page.",
-            AutoSize = true,
-            ForeColor = Color.FromArgb(80, 90, 105),
-            MaximumSize = new Size(900, 0),
-            Margin = new Padding(0, 0, 0, 14)
-        };
-
-        var descriptionRow = section.RowCount++;
-        section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        section.Controls.Add(description, 0, descriptionRow);
-        section.SetColumnSpan(description, 2);
-
-        var actions = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = true,
-            Margin = new Padding(0),
-            Padding = new Padding(0)
-        };
-
-        if (session.Role == UserRole.Administrator)
-        {
-            var usersButton = new Button
-            {
-                Text = "Manage Users",
-                AutoSize = false,
-                Size = new Size(165, 44),
-                Margin = new Padding(0, 0, 12, 0),
-                TextAlign = ContentAlignment.MiddleCenter,
-                UseCompatibleTextRendering = false
-            };
-
-            usersButton.Click += (_, _) =>
-            {
-                using var form = new UsersForm(users);
-                form.ShowDialog(this);
-            };
-
-            var businessInformationButton = new Button
-            {
-                Text = "Business Information",
-                AutoSize = false,
-                Size = new Size(210, 44),
-                Margin = new Padding(0, 0, 12, 0),
-                TextAlign = ContentAlignment.MiddleCenter,
-                UseCompatibleTextRendering = false
-            };
-
-            businessInformationButton.Click += (_, _) =>
-            {
-                using var form = new BusinessInformationForm(businessInformation);
-                form.ShowDialog(this);
-            };
-
-            var importExcelButton = new Button
-            {
-                Text = "Import Excel",
-                AutoSize = false,
-                Size = new Size(165, 44),
-                Margin = new Padding(0, 0, 12, 0),
-                TextAlign = ContentAlignment.MiddleCenter,
-                UseCompatibleTextRendering = false
-            };
-
-            importExcelButton.Click += (_, _) =>
-            {
-                using var form = new ExcelImportForm(
-                    excelImport,
-                    customers,
-                    containerTypes,
-                    balances,
-                    importExecution,
-                    clock);
-                form.ShowDialog(this);
-            };
-
-            var importHistoryButton = new Button
-            {
-                Text = "Import History",
-                AutoSize = false,
-                Size = new Size(165, 44),
-                Margin = new Padding(0, 0, 12, 0),
-                TextAlign = ContentAlignment.MiddleCenter,
-                UseCompatibleTextRendering = false
-            };
-
-            importHistoryButton.Click += (_, _) =>
-            {
-                using var form = new ImportRunHistoryForm(importRunHistory);
-                form.ShowDialog(this);
-            };
-
-            var auditButton = new Button
-            {
-                Text = "View Audit Trail",
-                AutoSize = false,
-                Size = new Size(165, 44),
-                Margin = new Padding(0),
-                TextAlign = ContentAlignment.MiddleCenter,
-                UseCompatibleTextRendering = false
-            };
-
-            auditButton.Click += (_, _) =>
-            {
-                OpenAuditTrail();
-            };
-
-            actions.Controls.Add(usersButton);
-            actions.Controls.Add(businessInformationButton);
-            actions.Controls.Add(importExcelButton);
-            actions.Controls.Add(importHistoryButton);
-            actions.Controls.Add(auditButton);
-        }
-        else
-        {
-            actions.Controls.Add(new Label
-            {
-                Text = "Administrator access is required for user, business information and audit controls. Container Types can be viewed from Containers but only administrators can change them.",
-                AutoSize = true,
-                ForeColor = Color.Firebrick,
-                MaximumSize = new Size(720, 0),
-                Margin = new Padding(0)
-            });
-        }
-
-        var actionRow = section.RowCount++;
-        section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        section.Controls.Add(actions, 0, actionRow);
-        section.SetColumnSpan(actions, 2);
-
-        return WrapSettingsSection(section);
-    }
-
-    private Panel BuildCommunicationsSettingsSection()
-    {
-        var section = SettingsSection("Communications");
-        var description = new Label
-        {
-            Text = "General, Email, SMS, Schedule and per-Operator permission settings for planning/review. Provider sign-in and sending are unavailable.",
-            AutoSize = true, ForeColor = Color.FromArgb(80, 90, 105), MaximumSize = new Size(900, 0),
-            Margin = new Padding(0, 0, 0, 14)
-        };
-        var descriptionRow = section.RowCount++;
-        section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        section.Controls.Add(description, 0, descriptionRow);
-        section.SetColumnSpan(description, 2);
-        if (session.Role == UserRole.Administrator)
-        {
-            var button = new Button { Text = "Communications Settings", AutoSize = false, Size = new Size(220, 44) };
-            button.Click += (_, _) =>
-            {
-                using var form = new CommunicationSettingsForm(communicationSettings);
-                form.ShowDialog(this);
-            };
-            var row = section.RowCount++;
-            section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            section.Controls.Add(button, 0, row);
-            section.SetColumnSpan(button, 2);
-        }
-        else
-        {
-            var label = new Label { Text = "Administrator access is required to change Communications settings.", AutoSize = true, ForeColor = Color.Firebrick };
-            var row = section.RowCount++;
-            section.Controls.Add(label, 0, row);
-            section.SetColumnSpan(label, 2);
-        }
-        return WrapSettingsSection(section);
-    }
-
-    private Panel BuildDeveloperSettingsSection()
-    {
-        var section = SettingsSection("Developer Tools");
-
-        var description = new Label
-        {
-            Text =
-                "Database test utilities for import development. Backup the current state, " +
-                "load a previous test database, or restart with a completely fresh database.",
-            AutoSize = true,
-            ForeColor = Color.FromArgb(80, 90, 105),
-            MaximumSize = new Size(900, 0),
-            Margin = new Padding(0, 0, 0, 14)
-        };
-
-        var descriptionRow = section.RowCount++;
-        section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        section.Controls.Add(description, 0, descriptionRow);
-        section.SetColumnSpan(description, 2);
-
-        var button = new Button
-        {
-            Text = "Developer Database",
-            AutoSize = false,
-            Size = new Size(190, 44),
-            Margin = Padding.Empty,
-            TextAlign = ContentAlignment.MiddleCenter
-        };
-
-        button.Click += (_, _) =>
-        {
-            using var form = new DeveloperDatabaseToolsForm(
-                developerDatabase,
-                () =>
+        content.AutoScroll = false;
+        activeSettingsView = new SettingsView(
+            session,
+            communicationSettings,
+            communicationTests,
+            new SettingsWorkflowActions(
+                ChangePassword: () =>
+                {
+                    using var form = new ChangePasswordForm(auth);
+                    form.ShowDialog(this);
+                },
+                ManageUsers: () => new UsersView(users),
+                BusinessInformation: () => new BusinessInformationView(businessInformation),
+                ImportExcel: () =>
+                {
+                    using var form = new ExcelImportForm(
+                        excelImport, customers, containerTypes, balances, importExecution, clock);
+                    form.ShowDialog(this);
+                },
+                ImportHistory: () =>
+                {
+                    using var form = new ImportRunHistoryForm(importRunHistory);
+                    form.ShowDialog(this);
+                },
+                AuditTrail: () => OpenAuditTrail(),
+                DeveloperTools: () => new DeveloperDatabaseToolsView(developerDatabase, ConfirmCanLeaveCurrentPageAsync, () =>
                 {
                     RestartRequested = true;
+                    departureConfirmed = true;
                     Close();
-                });
-
-            form.ShowDialog(this);
-        };
-
-        var actions = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            Margin = Padding.Empty
-        };
-        actions.Controls.Add(button);
-
-        var row = section.RowCount++;
-        section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        section.Controls.Add(actions, 0, row);
-        section.SetColumnSpan(actions, 2);
-
-        return WrapSettingsSection(section);
-    }
-
-    private static TableLayoutPanel SettingsSection(string heading)
-    {
-        var layout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            ColumnCount = 2,
-            RowCount = 1,
-            Margin = new Padding(0),
-            Padding = new Padding(0)
-        };
-
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-        var headingLabel = new Label
-        {
-            Text = heading,
-            AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 18F, FontStyle.Bold),
-            Margin = new Padding(0, 0, 0, 14)
-        };
-
-        layout.Controls.Add(headingLabel, 0, 0);
-        layout.SetColumnSpan(headingLabel, 2);
-
-        return layout;
-    }
-
-    private static void AddSettingsRow(TableLayoutPanel section, string labelText, string valueText)
-    {
-        var row = section.RowCount++;
-        section.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-        section.Controls.Add(new Label
-        {
-            Text = labelText,
-            AutoSize = true,
-            ForeColor = Color.FromArgb(90, 100, 115),
-            Margin = new Padding(0, 6, 24, 6)
-        }, 0, row);
-
-        section.Controls.Add(new Label
-        {
-            Text = valueText,
-            AutoSize = true,
-            ForeColor = Color.FromArgb(29, 39, 54),
-            MaximumSize = new Size(760, 0),
-            Margin = new Padding(0, 6, 0, 6)
-        }, 1, row);
-    }
-
-    private static Panel WrapSettingsSection(TableLayoutPanel child)
-    {
-        var panel = new Panel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            BackColor = Color.White,
-            Padding = new Padding(24),
-            Margin = new Padding(0, 0, 0, 16),
-            MinimumSize = new Size(0, 140)
-        };
-
-        panel.Controls.Add(child);
-        return panel;
+                })));
+        content.Controls.Add(activeSettingsView);
     }
 
         private async Task<bool> ConfirmCanLeaveCurrentPageAsync()
@@ -1390,6 +1050,13 @@ public sealed class MainForm : BinTrackerForm
         if (activeContainerTypesForm is not null &&
             !activeContainerTypesForm.IsDisposed &&
             !await activeContainerTypesForm.ConfirmCanLeaveAsync())
+        {
+            return false;
+        }
+
+        if (activeSettingsView is not null &&
+            !activeSettingsView.IsDisposed &&
+            !await activeSettingsView.ConfirmCanLeaveAsync())
         {
             return false;
         }
@@ -1405,14 +1072,14 @@ private async Task<bool> ConfirmCanLeaveActiveCustomerAsync() =>
         object? sender,
         FormClosingEventArgs e)
     {
-        if(bypassCustomerClosePrompt || activeCustomersView is null)
+        if(departureConfirmed)
             return;
 
         e.Cancel = true;
 
-        if(await activeCustomersView.ConfirmCanLeaveAsync())
+        if(await ConfirmCanLeaveCurrentPageAsync())
         {
-            bypassCustomerClosePrompt = true;
+            departureConfirmed = true;
             Close();
         }
     }
@@ -1453,6 +1120,7 @@ private async Task<bool> ConfirmCanLeaveActiveCustomerAsync() =>
         pageBreadcrumb.Visible = showReportsBreadcrumb;
         content.Controls.Clear();
         activeCustomersView = null;
+        activeSettingsView = null;
         content.AutoScroll = true;
     }
 

@@ -308,6 +308,27 @@ public sealed class Task20StartupCoordinatorTests
     }
 
     [Fact]
+    public async Task Fresh_database_starts_with_no_email_or_sms_provider_selected()
+    {
+        using var sandbox = new BootstrapSandbox();
+        using var ready = await sandbox.Coordinator().StartAsync();
+        Assert.Equal(StartupDatabaseState.Absent, ready.InitialState);
+        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = sandbox.Path,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false
+        }.ToString());
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT EmailProvider, SmsProvider FROM CommunicationSettings WHERE Id=1;";
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal((int)CommunicationEmailProviderKind.None, reader.GetInt32(0));
+        Assert.Equal((int)CommunicationSmsProviderKind.None, reader.GetInt32(1));
+    }
+
+    [Fact]
     public async Task A13_concurrent_bootstrap_has_one_creator_and_loser_reclassifies()
     {
         using var sandbox = new BootstrapSandbox();

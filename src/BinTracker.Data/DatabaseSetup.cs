@@ -56,6 +56,7 @@ public static class DatabaseSetup
             ConfigureProvider(options, settings));
 
         services.AddSingleton<IDeveloperDatabaseService, DeveloperDatabaseService>();
+        services.AddSingleton<ICommunicationProviderGateway, WindowsCommunicationProviderGateway>();
 
         if (settings.Provider == DatabaseProvider.Sqlite)
         {
@@ -67,6 +68,11 @@ public static class DatabaseSetup
             services.AddSingleton<IStartupDatabaseCoordinator>(_ =>
                 new SqliteStartupDatabaseCoordinator(
                     databasePath, backupDirectory, lockDirectory, pendingOperationPath));
+            var communicationLockDirectory = lockDirectory ??
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "BinTracker-Locks");
+            services.AddSingleton<ICommunicationTestChannelGate>(_ =>
+                new FileCommunicationTestChannelGate(communicationLockDirectory, Path.GetFullPath(databasePath)));
             services.AddScoped<IInitialMovementLineageWriter>(_ =>
                 new SqliteInitialMovementLineageWriter(
                     NoInitialMovementLineageFailureInjector.Instance));

@@ -1,6 +1,6 @@
 # Versioning
 
-BinTracker currently uses semantic pre-release version `0.5.0-alpha.28`.
+BinTracker currently uses semantic pre-release version `0.5.0-alpha.29.8`.
 
 ## Single source of truth
 
@@ -9,7 +9,7 @@ The release version is defined in the repository root:
 `Directory.Build.props`
 
 ```xml
-<Version>0.5.0-alpha.28</Version>
+<Version>0.5.0-alpha.29.8</Version>
 ```
 
 The same value is used by:
@@ -140,7 +140,23 @@ Hard rule: **maximum two numeric components after `alpha`** for the new scheme.
 
 `0.5.0-alpha.27.4` is the corrective successor after alpha.27.3 live smoke proved the wider columns and preview line breaks but showed its fixed 48-pixel timestamp row still clipped the second line at 150%. It replaces only that fixed sizing with WinForms preferred-size measurement of populated rows at the effective font/DPI and reapplies it after reload or relevant layout changes. Alpha.27.3 remains immutable smoke evidence; alpha.27.4 subsequently passed the timestamp smoke and 1,114-test canonical BAT and was published at `e25b68e0122a57304815a10316eb3b326ff2626c`.
 
-`0.5.0-alpha.28` is the next feature/development increment for BT-IMP-023. It repairs the Excel Import Step 3 Review dead end with exact-existing type confirmation, fail-closed source selection, dependent-row replanning and reasoned verified missing B/Fwd provenance without overwriting published alpha.27.4 evidence. It requires independent review, KAY/combined real-workbook Windows smoke and a fresh exact-candidate canonical BAT before acceptance.
+`0.5.0-alpha.29` is the next feature/development increment for BT-COMM-012. It adds Administrator-confirmed Settings test sends through Google Workspace Gmail API and Texto without widening scope to reminder dispatch, bulk/scheduled/background execution or P4 acceptance. It requires independent review, operator-controlled live acceptance and a fresh exact-candidate canonical BAT before acceptance. Published alpha.28 remains the source baseline and its importer acceptance boundaries remain open.
+
+`0.5.0-alpha.29.1` is the corrective successor after independent review found alpha.29 used a Gmail profile endpoint incompatible with send-only Gmail permission, hid interrupted Submitting evidence, lacked explicit unknown-outcome acknowledgement, and shared fixed credential targets across database environments. It preserves alpha.29's bounded Settings-only scope and requires fresh independent review, live acceptance and an exact-candidate canonical BAT.
+
+`0.5.0-alpha.29.2` is the Settings presentation successor. It replaces the card/button and tabbed-dialog composition with the approved embedded menu and one-page workspace, reusing alpha.29.1 provider/services and the existing profile/administration/import/audit/developer workflows. It adds no schema, provider or dispatch semantics. Focused UI evidence does not replace Windows 150% acceptance, real-provider tests, independent review or the exact-candidate canonical BAT.
+
+`0.5.0-alpha.29.3` corrects the Permissions navigation and refresh path under BT-COMM-013. It preserves unsaved checkbox edits and the saved revision used for an explicit permission change. The candidate requires independent review, operator smoke and its own canonical BAT.
+
+`0.5.0-alpha.29.4` corrects BT-COMM-012 test-send preparation, persisted exception diagnostics and the Settings status read. The integrated candidate requires independent review, operator smoke and its own canonical BAT.
+
+`0.5.0-alpha.29.5` corrects BT-COMM-013 Settings presentation and the explicit provider choice interaction. The existing audited settings save remains the write path. Independent review, operator smoke and an exact-candidate canonical BAT remain required.
+
+`0.5.0-alpha.29.6` corrects the Settings smoke findings and restores explicit, page-specific provider Save. It reuses the existing administrator controls and service boundaries. Independent review, operator smoke and a fresh canonical BAT remain required.
+
+`0.5.0-alpha.29.7` corrects Settings save isolation, status ordering, developer restart sequencing and the supported Gmail setup guidance. It updates the Containers and Batch Entry glyphs and requires a fresh operator smoke and exact-candidate BAT after independent review.
+
+`0.5.0-alpha.29.8` corrects the FIX7 Windows Settings and Google recovery findings. The candidate requires independent review, a Windows smoke pass and its own canonical BAT.
 
 Do not create forms such as:
 

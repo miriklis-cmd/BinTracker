@@ -1,5 +1,11 @@
 # BinTracker Active Test Checklist
 
+## BT-20 Communications presentation
+
+- [S] Reminder Runs selects a saved run and binds actions to that run's loaded revision. It shows one row per persisted customer with independent Email/SMS states and a Last Reminder dash. History links the selected persisted revision to exact message drafts. Needs Attention opens the selected persisted customer or reads the selected issue's exact saved draft.
+- [S] The Windows smoke correction exercises repeated native Email and SMS menu clicks and menu dismissal on disposable data. Saved previews open without text selected. Customer-scoped Reminder Runs identifies the filter and Whole run summary, and History displays saved revision and Run status.
+- [P] Independent source review, Windows visual and interaction acceptance at 1920×1080 / 150%, and the exact-candidate canonical BAT remain pending. See `docs/Testing.md` for the 32/32 affected Release WinForms result.
+
 ## Current local P4 checkpoint — 25 November 2026
 
 - [S] The operator's active continuation records the exact schema19 integration-repair candidate passing 1084/1084 tests, zero failed/skipped and zero warnings/errors. The later continuation edit and this documentation merge are outside that tested manifest. No full P4/manual/retained-data/provider acceptance is implied.
@@ -8,7 +14,9 @@
 
 Task 19's shared-snapshot prerequisite was reviewed/canonically verified at commit `930f2c77b1df7cd4629be2faff662750431854fe`; BT-20-P2 includes that authority in normal schema17 composition, with schema18 as the accepted hardening startup level and local P4 extending Communications integration to schema19. The bounded Task20 retained-database rehearsal and real preview/print acceptance were completed; production recovery and full release acceptance remain separate.
 
-Current baseline: **v0.5.0-alpha.28**
+Current baseline: **v0.5.0-alpha.29.8**
+
+- [R] BT-COMM-013 Permissions navigation and refresh preserve unsaved Operator checkbox edits at focused automated level. Confirm on Windows that dirty edits survive leaving the page and returning, and that a clean refresh shows account changes. Operator acceptance remains open.
 
 This is the practical operator/release checklist. `docs/RequirementsAcceptanceRegister.md` remains the authoritative implementation/status ledger; historical candidate detail belongs in `docs/CHANGELOG.md` and `docs/DocumentationAudit.md`.
 
@@ -19,6 +27,8 @@ Status legend:
 - `[R]` — implementation exists, but a specific current manual/operator/Windows/DPI/preview/print/real-workbook retest remains required.
 - `[P]` — genuinely pending, incomplete or not yet implemented.
 - `[G]` — repeat for every applicable candidate/release; a previous pass is historical evidence only.
+
+- [R] BT-COMM-012 alpha.29.2 preserves the alpha.29.1 OpenID/send-only, credential-isolation, atomic Submitting and no-send/no-retry acknowledgement proof in the embedded Email/SMS pages. BT-COMM-013 focused UI contracts verify menu/page order, plain-language labels, provider/connection states, independent Operator permission checkboxes, retained unsaved edits and both Import entry points. FIX7 Gmail accepted one test and Jack separately confirmed receipt. FIX8 requires independent review, one 1920×1080/150% Windows smoke and its exact-candidate canonical BAT. Verify cancellation and retry, the named discard fields, the three icons, top-level chevrons with plain indented children, the embedded headings, pinned Email/SMS Save and the fully visible Close at maximum scroll. Texto live acceptance remains pending.
 
 Jack reported the v0.5.0-alpha.4 baseline smoke set accepted (8/8). Later candidate-specific changes retain their own `[R]` status until actually retested.
 

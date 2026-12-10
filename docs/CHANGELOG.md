@@ -1,3 +1,49 @@
+## v0.5.0-alpha.29.8
+
+- Adds cancellable Google browser sign-in and clear timeout recovery. An explicit Gmail API-disabled response points to the OAuth client's Cloud project.
+- Restores the embedded Settings headings, aligns top-level menu chevrons and keeps normal-height Email and SMS Save buttons visible. Google setup help wraps and keeps Close inside the scrolling content.
+- Lists edited Settings field names in the discard prompt and uses successfully saved sender fields as the new baseline. Uses the supplied Communications, Containers and Batch Entry sidebar artwork.
+- Corrected native draft menu disposal, initial draft focus and selection, customer-scope labelling and the Current run card border. History now shows each saved revision and labels the run status separately from channel results.
+
+## v0.5.0-alpha.29.7
+
+- Corrected Settings save isolation, channel status ordering, pre-stage departure checks and commercial Gmail setup guidance. Updated only the Containers and Batch Entry sidebar glyphs.
+
+## v0.5.0-alpha.29.6
+
+- Corrected Settings navigation cues, embedded administration content, first-open provider setup and the explicit provider Save workflow.
+
+## v0.5.0-alpha.29.5
+
+- Added Settings navigation indicators, a Communications sidebar icon, compact channel layouts, and save-on-choice provider selection with error recovery.
+
+## v0.5.0-alpha.29.4
+
+- Fixed cancelled or unauthorized test-send preparation leaving an interrupted submission claim. Gateway exception diagnostics are fixed text, and Settings uses one read for the latest attempt and backoff.
+
+## v0.5.0-alpha.29.3
+
+- Fixed loss of unsaved Operator permission checkbox edits when returning to Permissions or refreshing the Operator list.
+
+## v0.5.0-alpha.29.2 (9 December 2026)
+
+- Replaced the Settings card/button layout and Communications tabbed dialog with the approved embedded menu plus single-page workspace, without duplicating alpha.29.1 services or provider paths.
+- Added plain-language enum presentation, provider-specific setup visibility, explicit connection evidence states, sentence-case test actions, direct Email/SMS pages and independent Operator permission checkboxes with no raw revisions/booleans.
+- Retained the established profile, business, users, Import Excel/History, audit and developer workflows. In-Settings navigation retains edits; leaving with unsaved settings requires explicit discard confirmation.
+
+## v0.5.0-alpha.29.1 (9 December 2026)
+
+- Replaced the scope-incompatible Gmail profile call with OpenID userinfo verification and deterministic browser/provider seams; the verified account email must match the configured sender before any credential write, while Gmail permission remains `gmail.send`.
+- Made the committed Submitting transition the cross-process ownership claim, exposed interrupted attempts after restart as Outcome unknown, blocked fresh tests until explicit no-send/no-retry Administrator acknowledgement, and preserved active ownership plus append-only evidence.
+- Replaced fixed provider credential targets with installation/physical-database-environment scopes and connection identities that invalidate old confirmations. Fresh/copy/managed replacement requires reconnection; separate test/live scopes cannot overwrite each other.
+
+## Historical v0.5.0-alpha.29 (8 December 2026)
+
+- Implemented BT-COMM-012 as a bounded Settings test-send workflow. Google Workspace uses interactive Desktop OAuth with PKCE/loopback callback, the least-privilege `gmail.send` scope and Gmail `messages.send`; Texto uses bearer authentication, `/balance` verification and `/send` acceptance.
+- Added Windows Credential Manager storage for OAuth client/refresh-token material and Texto API keys. Provider configuration and submission remain Data-owned; WinForms only gathers intent and confirms the exact fixed test.
+- Added durable append-only `CommunicationTestAttempt` evidence, current persisted Administrator checks, exact operation/fingerprint replay protection, three-second email pacing, persisted provider backoff and explicit Accepted/Failed/Uncertain classification. No customer/run/revision identity is fabricated and no uncertain submission is retried.
+- Preserved None, Microsoft 365, Secure SMTP and Texto provider choices. Only Google Workspace and Texto are enabled in this candidate; there is no fallback. Customer reminder dispatch and unattended scheduling remain pending.
+
 ## v0.5.0-alpha.28 (4 December 2026)
 
 - Added the Excel Import Review **Resolve issues** workflow for exact-existing type mismatches, safe cross-sheet selection, dependent unresolved rows and verified missing B/Fwd values.

@@ -1,6 +1,12 @@
-# BinTracker v0.5.0-alpha.28
+# BinTracker v0.5.0-alpha.29.8
 
-Local development status, 4 December 2026: alpha.28 adds the BT-IMP-023 Excel Import Step 3 **Resolve issues** workflow for exact-existing type mismatches, fail-closed cross-sheet selection, dependent-row replanning and reasoned verified missing B/Fwd provenance. Focused importer tests and the affected WinForms Release build pass; real-workbook Windows acceptance, independent review and a fresh exact-candidate BAT remain required. Published alpha.27.4 remains the starting baseline at `e25b68e`; BT-RPT-010 and Communications P4 retain separate open boundaries.
+Corrective alpha.29.8 addresses Settings and Google Workspace smoke findings. FIX7 Gmail smoke recorded one provider acceptance and Jack confirmed receipt. FIX8 remains pending independent review, Windows acceptance and its own canonical BAT.
+
+Corrective alpha.29.6 embeds administration pages in Settings, shows setup for saved providers on first open, and saves provider choices only when the operator clicks Save.
+
+Corrective alpha.29.4 prevents interrupted test preparation from blocking the channel and uses fixed diagnostics for unexpected submission errors. It retains alpha.29.3's unsaved Operator permission edits during Settings navigation and refresh.
+
+Local development status, 9 December 2026: corrective alpha.29.2 embeds the approved Settings menu/page redesign and the alpha.29.1 Google Workspace/Texto controls in the main workspace. It preserves the verified OpenID, durable unknown-outcome and environment-scoped credential boundaries; Microsoft 365 and Secure SMTP remain visible but unavailable. Reminder dispatch, bulk/scheduled/background sending and broader P4 acceptance remain separate. Published alpha.28 `40dd8c4` is the source baseline. Independent review, Windows/DPI and operator-only real tests, and a fresh exact-candidate canonical BAT remain required.
 
 BinTracker is a .NET 8 Windows desktop application for tracking reusable container movements, customer/container balances, operational reporting and audited business activity.
 

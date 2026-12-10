@@ -53,12 +53,13 @@ public sealed class CustomersView : UserControl
 
     public CustomersView(ICustomerService service, UserSession session, ICustomerStatementReportService statementReports,
         IBusinessClock clock, ICommunicationSettingsService? communicationSettings = null,
-        ICommunicationService? communications = null, Action<int>? openCommunicationHistory = null)
+        ICommunicationService? communications = null, Action<int>? openCommunicationHistory = null,
+        int? initialCustomerId = null)
         : this(service, session, statementReports, clock, communicationSettings, communications,
             openCommunicationHistory, UnsavedChangesDialog.Ask,
             (owner, message, title) => MessageBox.Show(owner, message, title,
                 MessageBoxButtons.OK, MessageBoxIcon.Warning),
-            new WinFormsOneOffReminderInteraction())
+            new WinFormsOneOffReminderInteraction(), initialCustomerId)
     {
     }
 
@@ -67,7 +68,7 @@ public sealed class CustomersView : UserControl
         ICommunicationService? communications, Action<int>? openCommunicationHistory,
         Func<IWin32Window?, string, string, UnsavedChangesChoice> askUnsavedChanges,
         Action<IWin32Window?, string, string> showCustomerWarning,
-        IOneOffReminderInteraction oneOffInteraction)
+        IOneOffReminderInteraction oneOffInteraction, int? initialCustomerId = null)
     {
         this.service=service; this.session=session; this.statementReports=statementReports; this.clock=clock;
         this.communicationSettings = communicationSettings;
@@ -80,9 +81,10 @@ public sealed class CustomersView : UserControl
         customerType.Items.Add(new CustomerTypeOption(CustomerType.Account, "Account"));
         customerType.Items.Add(new CustomerTypeOption(CustomerType.CashCod, "Cash / COD"));
         customerType.SelectedIndex = 0;
+        includeInactive.Checked = initialCustomerId.HasValue;
         Build();
         code.Leave += (_, _) => code.Text = code.Text.Trim().ToUpperInvariant();
-        _ = ReloadAsync();
+        _ = ReloadAsync(initialCustomerId, requireSelection: initialCustomerId.HasValue);
     }
 
     private void Build()
@@ -315,7 +317,7 @@ public sealed class CustomersView : UserControl
         return box;
     }
 
-    private async Task ReloadAsync(int? selectId=null)
+    private async Task ReloadAsync(int? selectId=null, bool requireSelection = false)
     {
         var rows = await service.SearchAsync(
             search.Text,
@@ -347,6 +349,13 @@ public sealed class CustomersView : UserControl
             }
 
             customerGrid.ClearSelection();
+
+            if (requireSelection && rows.Count(row => row.Id == selectId) != 1)
+            {
+                ClearCustomerDetails();
+                showCustomerWarning(this, "The selected customer is no longer available.", "Open customer");
+                return;
+            }
 
             if (rows.Count == 0)
             {

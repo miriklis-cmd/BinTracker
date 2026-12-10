@@ -3,9 +3,7 @@ using System.Reflection;
 namespace BinTracker.WinForms;
 
 /// <summary>
-/// Loads small PNG assets embedded in the WinForms assembly.
-/// Embedded resources keep BinTracker self-contained and ensure icons render
-/// consistently regardless of the fonts installed on the workstation.
+/// Provides self-contained WinForms artwork from embedded assets.
 /// </summary>
 internal static class IconAssets
 {

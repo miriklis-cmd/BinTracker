@@ -1,5 +1,54 @@
 # BinTracker Current Release Notes
 
+## v0.5.0-alpha.29.8
+
+- Adds cancellable Google browser sign-in and clear timeout recovery. An explicit Gmail API-disabled response points to the OAuth client's Cloud project.
+- Restores the embedded Settings headings, aligns top-level menu chevrons and keeps normal-height Email and SMS Save buttons visible. Google setup help wraps and keeps Close inside the scrolling content.
+- Lists edited Settings field names in the discard prompt and uses successfully saved sender fields as the new baseline. Uses the supplied Communications, Containers and Batch Entry sidebar artwork.
+- Fixes the Reminder Runs draft menu crash. Saved drafts open at the top with the recipient, applicable subject and body, with diagnostics under Details. Customer-scoped runs identify the filter and whole-run summary. History shows the saved revision and run status.
+
+## v0.5.0-alpha.29.7
+
+- Preserves provider drafts across failed cross-page saves, keeps channel status current during unrelated saves, and checks Settings departure before staging a developer database restart.
+- Documents customer-owned Google Workspace OAuth setup and replaces the Containers and Batch Entry sidebar glyphs.
+
+## v0.5.0-alpha.29.6
+
+- Embeds Business Information, Manage Users and Developer Tools in Settings. Email and SMS show the saved provider on first open, preserve unsaved choices and write only on Save. Adds interim Google Workspace setup help.
+
+## v0.5.0-alpha.29.5
+
+- Refines Settings navigation and the Email/SMS layout. An explicit provider choice saves through the existing channel settings path. A failed save restores the last confirmed choice and displays the error.
+
+## v0.5.0-alpha.29.4
+
+- Completes cancellable test-send preparation before claiming submission, records fixed diagnostics for gateway exceptions, and loads Settings connection status and the last attempt together.
+
+## v0.5.0-alpha.29.3
+
+- Preserves unsaved Operator permission edits and their saved revisions when switching Settings pages or requesting a refresh. A clean Permissions page can still refresh the Operator list.
+
+## v0.5.0-alpha.29.2
+
+- Replaces the white Settings cards and Communications tabbed dialog with a narrow in-place Settings menu and one right-hand page. Communications expands to General, Email, SMS, Schedule and Permissions; Email/SMS embed the existing alpha.29.1 controls.
+- Uses plain-language defaults/modes, evidence-based Connected / Not connected / Reconnect required states, relevant provider-only setup fields, independent Operator permission checkboxes and page-specific saves. Internal navigation retains unsaved edits and leaving Settings requires explicit discard confirmation.
+- Reuses the established profile, business, users, Excel wizard/history, audit and developer workflows and access checks. No schema, provider, credential, submission, acknowledgement or reminder-dispatch semantics changed.
+- Static/focused evidence only: Windows 150% visual smoke, real provider tests, independent review and the canonical BAT remain required.
+
+## v0.5.0-alpha.29.1
+
+- Corrects Google Workspace verification to documented OpenID userinfo (`openid email`) while keeping Gmail permission at `gmail.send`; invalid, unverified or mismatched identities write no credential.
+- Shows interrupted Submitting tests after restart as Outcome unknown with channel, destination and time, blocks that channel, and requires explicit Administrator acknowledgement that sends/retries nothing and cannot replace an active submission.
+- Scopes Windows Credential Manager targets to the installation and active physical database environment. Ordinary restart retains connection; fresh/copy/managed replacement requires reconnection without overwriting another environment, and prior confirmations are invalidated.
+- Static/focused evidence only: no real message, canonical BAT, package or acceptance is claimed.
+
+## Historical v0.5.0-alpha.29
+
+- Adds Administrator-only Google Workspace Gmail API and Texto connection/test pages to the established Communications Settings tabs. None remains available per channel; Microsoft 365 and Secure SMTP selections are preserved but explicitly unavailable in this build.
+- Stores the Google Desktop OAuth client/refresh token and Texto API key only in Windows Credential Manager. Saving or connecting never sends; restore or credential rotation requires an explicit reconnect.
+- Sends only fixed customer-data-free tests after exact sender/destination confirmation. Durable audit-owned attempts distinguish Accepted, definite Failed and Uncertain; replay/concurrency is held to one provider submission, email pacing/backoff applies and ambiguous outcomes are never automatically retried.
+- Focused fake-provider and disposable-database evidence covers request/response classification, secret redaction, current Administrator authority, exact confirmation binding, duplicate/restart behavior and durable outcomes. No real send or delivery acceptance is claimed; independent review and the canonical BAT remain required.
+
 ## v0.5.0-alpha.28
 
 - Adds **Resolve issues** to Excel Import Review with customer, worksheet/source row, conflicting values and affected balance/movement evidence.
